@@ -28,3 +28,16 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+
+### Compiled output ###
+*.class
+
+### Local configuration ###
+.env
+.idea/dataSources.xml
+.idea/dataSources/
+.idea/dataSources.local.xml
+.idea/workspace.xml
+
+### Logs ###
+*.log
