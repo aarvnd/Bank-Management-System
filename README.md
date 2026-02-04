@@ -87,5 +87,10 @@ Bank-Management-System/
 ├── src/
 │   └── BankManagementSystem.java   # Database manager, login, sign up and main application
 ├── Bank Project.iml                # IntelliJ IDEA module file
+├── LICENSE
 └── README.md
 ```
+
+## License
+
+Released under the [MIT License](LICENSE).
