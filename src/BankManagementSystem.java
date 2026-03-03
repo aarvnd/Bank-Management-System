@@ -9,10 +9,21 @@ import java.security.NoSuchAlgorithmException;
 // Database Manager Class
 class DatabaseManager {
     private static final String DB_NAME = "bank_db";
-    private static final String URL = "jdbc:mysql://localhost:3306/";
-    private static final String URL_WITH_DB = "jdbc:mysql://localhost:3306/" + DB_NAME;
-    private static final String USER = "root";
-    private static final String PASSWORD = "qwertyuiop"; // Change this to your MySQL password
+
+    // Connection settings come from environment variables so that no
+    // credentials are stored in the source code.
+    private static final String HOST = env("BANK_DB_HOST", "localhost");
+    private static final String PORT = env("BANK_DB_PORT", "3306");
+    private static final String USER = env("BANK_DB_USER", "root");
+    private static final String PASSWORD = env("BANK_DB_PASSWORD", "");
+
+    private static final String URL = "jdbc:mysql://" + HOST + ":" + PORT + "/";
+    private static final String URL_WITH_DB = URL + DB_NAME;
+
+    private static String env(String name, String defaultValue) {
+        String value = System.getenv(name);
+        return (value == null || value.trim().isEmpty()) ? defaultValue : value.trim();
+    }
 
     private static boolean isDatabaseInitialized = false;
 
@@ -126,16 +137,16 @@ class DatabaseManager {
             System.err.println("Error Message: " + e.getMessage());
             System.err.println("\nPossible solutions:");
             System.err.println("1. Make sure MySQL server is running");
-            System.err.println("2. Check username and password in DatabaseManager class");
-            System.err.println("3. Verify MySQL is running on localhost:3306");
+            System.err.println("2. Check the BANK_DB_USER and BANK_DB_PASSWORD environment variables");
+            System.err.println("3. Verify MySQL is running on " + HOST + ":" + PORT);
 
             JOptionPane.showMessageDialog(null,
                     "Database Connection Failed!\n\n" +
                             "Error: " + e.getMessage() + "\n\n" +
                             "Please ensure:\n" +
                             "1. MySQL server is running\n" +
-                            "2. Username and password are correct\n" +
-                            "3. MySQL is accessible on localhost:3306",
+                            "2. BANK_DB_USER and BANK_DB_PASSWORD are set correctly\n" +
+                            "3. MySQL is accessible on " + HOST + ":" + PORT,
                     "Database Error", JOptionPane.ERROR_MESSAGE);
             System.exit(1);
         } finally {

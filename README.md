@@ -26,7 +26,7 @@ A desktop banking application built with Java Swing and MySQL. Customers can sig
 ## Prerequisites
 
 - JDK 21 or newer
-- MySQL server running on `localhost:3306`
+- MySQL server (by default on `localhost:3306`)
 - [MySQL Connector/J](https://dev.mysql.com/downloads/connector/j/) jar file
 
 ## Setup
@@ -40,12 +40,30 @@ A desktop banking application built with Java Swing and MySQL. Customers can sig
 
 2. Start your MySQL server.
 
-3. Open `src/BankManagementSystem.java` and set your MySQL username and password in the `DatabaseManager` class:
+3. Tell the application how to reach MySQL through environment variables. No password is stored in the source code.
 
-   ```java
-   private static final String USER = "root";
-   private static final String PASSWORD = "your-mysql-password";
+   | Variable | Default | Meaning |
+   |---|---|---|
+   | `BANK_DB_HOST` | `localhost` | MySQL host |
+   | `BANK_DB_PORT` | `3306` | MySQL port |
+   | `BANK_DB_USER` | `root` | MySQL username |
+   | `BANK_DB_PASSWORD` | empty | MySQL password |
+
+   Linux and macOS:
+
+   ```bash
+   export BANK_DB_USER=root
+   export BANK_DB_PASSWORD=your-mysql-password
    ```
+
+   Windows (Command Prompt):
+
+   ```bat
+   set BANK_DB_USER=root
+   set BANK_DB_PASSWORD=your-mysql-password
+   ```
+
+   In IntelliJ IDEA set them under **Run > Edit Configurations > Environment variables**.
 
 4. Compile and run, with the Connector/J jar on the classpath:
 
