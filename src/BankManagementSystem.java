@@ -800,6 +800,8 @@ public class BankManagementSystem extends JFrame {
                      PreparedStatement pstmt = conn.prepareStatement(
                              "INSERT INTO accounts (account_number, user_id, name, email, phone, balance, account_type) VALUES (?, ?, ?, ?, ?, ?, ?)")) {
 
+                    conn.setAutoCommit(false);
+
                     pstmt.setString(1, accountNumber);
                     pstmt.setInt(2, currentUser.getUserId());
                     pstmt.setString(3, name);
@@ -811,8 +813,10 @@ public class BankManagementSystem extends JFrame {
                     pstmt.executeUpdate();
 
                     if (deposit > 0) {
-                        recordTransaction(accountNumber, "INITIAL_DEPOSIT", deposit, deposit);
+                        recordTransaction(conn, accountNumber, "INITIAL_DEPOSIT", deposit, deposit);
                     }
+
+                    conn.commit();
 
                     JOptionPane.showMessageDialog(this,
                             "Bank account created successfully!\nAccount Number: " + accountNumber +
@@ -963,7 +967,7 @@ public class BankManagementSystem extends JFrame {
                     updateStmt.setString(2, accountNumber);
                     updateStmt.executeUpdate();
 
-                    recordTransaction(accountNumber, type, amount, newBalance);
+                    recordTransaction(conn, accountNumber, type, amount, newBalance);
 
                     conn.commit();
 
@@ -1084,8 +1088,8 @@ public class BankManagementSystem extends JFrame {
                     ps4.setString(2, toAccount);
                     ps4.executeUpdate();
 
-                    recordTransaction(fromAccount, "TRANSFER_OUT", amount, fromBalance - amount);
-                    recordTransaction(toAccount, "TRANSFER_IN", amount, toBalance + amount);
+                    recordTransaction(conn, fromAccount, "TRANSFER_OUT", amount, fromBalance - amount);
+                    recordTransaction(conn, toAccount, "TRANSFER_IN", amount, toBalance + amount);
 
                     conn.commit();
 
@@ -1330,19 +1334,20 @@ public class BankManagementSystem extends JFrame {
         panel.add(field, gbc);
     }
 
-    private void recordTransaction(String accountNumber, String type, double amount, double balanceAfter) {
-        try (Connection conn = DatabaseManager.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(
-                     "INSERT INTO transactions (account_number, transaction_type, amount, balance_after) VALUES (?, ?, ?, ?)")) {
-
+    /**
+     * Writes a transaction row using the caller's connection, so the row is
+     * committed or rolled back together with the balance update. A separate
+     * connection would wait on the row lock held by the caller.
+     */
+    private void recordTransaction(Connection conn, String accountNumber, String type,
+                                   double amount, double balanceAfter) throws SQLException {
+        try (PreparedStatement pstmt = conn.prepareStatement(
+                "INSERT INTO transactions (account_number, transaction_type, amount, balance_after) VALUES (?, ?, ?, ?)")) {
             pstmt.setString(1, accountNumber);
             pstmt.setString(2, type);
             pstmt.setDouble(3, amount);
             pstmt.setDouble(4, balanceAfter);
             pstmt.executeUpdate();
-
-        } catch (SQLException e) {
-            e.printStackTrace();
         }
     }
 
