@@ -382,26 +382,26 @@ class LoginFrame extends JFrame {
 
                 pstmt.setString(1, username);
                 pstmt.setString(2, DatabaseManager.hashPassword(password));
-                ResultSet rs = pstmt.executeQuery();
+                try (ResultSet rs = pstmt.executeQuery()) {
+                    if (rs.next()) {
+                        User user = new User(
+                                rs.getInt("user_id"),
+                                rs.getString("username"),
+                                rs.getString("full_name"),
+                                rs.getString("user_type")
+                        );
 
-                if (rs.next()) {
-                    User user = new User(
-                            rs.getInt("user_id"),
-                            rs.getString("username"),
-                            rs.getString("full_name"),
-                            rs.getString("user_type")
-                    );
+                        JOptionPane.showMessageDialog(this,
+                                "Welcome, " + user.getFullName() + "!",
+                                "Login Successful", JOptionPane.INFORMATION_MESSAGE);
 
-                    JOptionPane.showMessageDialog(this,
-                            "Welcome, " + user.getFullName() + "!",
-                            "Login Successful", JOptionPane.INFORMATION_MESSAGE);
-
-                    dispose();
-                    new BankManagementSystem(user).setVisible(true);
-                } else {
-                    JOptionPane.showMessageDialog(this,
-                            "Invalid username or password!",
-                            "Login Failed", JOptionPane.ERROR_MESSAGE);
+                        dispose();
+                        new BankManagementSystem(user).setVisible(true);
+                    } else {
+                        JOptionPane.showMessageDialog(this,
+                                "Invalid username or password!",
+                                "Login Failed", JOptionPane.ERROR_MESSAGE);
+                    }
                 }
 
             } catch (SQLException ex) {
@@ -753,12 +753,14 @@ public class BankManagementSystem extends JFrame {
             try (Connection conn = DatabaseManager.getConnection();
                  PreparedStatement pstmt = conn.prepareStatement("SELECT * FROM users WHERE user_id = ?")) {
                 pstmt.setInt(1, currentUser.getUserId());
-                ResultSet rs = pstmt.executeQuery();
-                if (rs.next()) {
-                    nameField.setText(rs.getString("full_name"));
-                    emailField.setText(rs.getString("email") != null ? rs.getString("email") : "");
-                    phoneField.setText(rs.getString("phone") != null ? rs.getString("phone") : "");
+                try (ResultSet rs = pstmt.executeQuery()) {
+                    if (rs.next()) {
+                        nameField.setText(rs.getString("full_name"));
+                        emailField.setText(rs.getString("email") != null ? rs.getString("email") : "");
+                        phoneField.setText(rs.getString("phone") != null ? rs.getString("phone") : "");
+                    }
                 }
+
             } catch (SQLException e) {
                 e.printStackTrace();
             }
@@ -802,21 +804,26 @@ public class BankManagementSystem extends JFrame {
 
                     conn.setAutoCommit(false);
 
-                    pstmt.setString(1, accountNumber);
-                    pstmt.setInt(2, currentUser.getUserId());
-                    pstmt.setString(3, name);
-                    pstmt.setString(4, email.isEmpty() ? null : email);
-                    pstmt.setString(5, phone);
-                    pstmt.setDouble(6, deposit);
-                    pstmt.setString(7, accountType);
+                    try {
+                        pstmt.setString(1, accountNumber);
+                        pstmt.setInt(2, currentUser.getUserId());
+                        pstmt.setString(3, name);
+                        pstmt.setString(4, email.isEmpty() ? null : email);
+                        pstmt.setString(5, phone);
+                        pstmt.setDouble(6, deposit);
+                        pstmt.setString(7, accountType);
 
-                    pstmt.executeUpdate();
+                        pstmt.executeUpdate();
 
-                    if (deposit > 0) {
-                        recordTransaction(conn, accountNumber, "INITIAL_DEPOSIT", deposit, deposit);
+                        if (deposit > 0) {
+                            recordTransaction(conn, accountNumber, "INITIAL_DEPOSIT", deposit, deposit);
+                        }
+
+                        conn.commit();
+                    } catch (SQLException ex) {
+                        conn.rollback();
+                        throw ex;
                     }
-
-                    conn.commit();
 
                     JOptionPane.showMessageDialog(this,
                             "Bank account created successfully!\nAccount Number: " + accountNumber +
@@ -909,15 +916,15 @@ public class BankManagementSystem extends JFrame {
                  PreparedStatement pstmt = conn.prepareStatement("SELECT balance, name FROM accounts WHERE account_number = ?")) {
 
                 pstmt.setString(1, accountNumber);
-                ResultSet rs = pstmt.executeQuery();
-
-                if (rs.next()) {
-                    double balance = rs.getDouble("balance");
-                    String name = rs.getString("name");
-                    balanceLabel.setText("Current Balance: ₹" + String.format("%.2f", balance) + " (" + name + ")");
-                } else {
-                    JOptionPane.showMessageDialog(this, "Account not found!");
-                    balanceLabel.setText("Current Balance: ₹0.00");
+                try (ResultSet rs = pstmt.executeQuery()) {
+                    if (rs.next()) {
+                        double balance = rs.getDouble("balance");
+                        String name = rs.getString("name");
+                        balanceLabel.setText("Current Balance: ₹" + String.format("%.2f", balance) + " (" + name + ")");
+                    } else {
+                        JOptionPane.showMessageDialog(this, "Account not found!");
+                        balanceLabel.setText("Current Balance: ₹0.00");
+                    }
                 }
 
             } catch (SQLException ex) {
@@ -938,45 +945,56 @@ public class BankManagementSystem extends JFrame {
                 try (Connection conn = DatabaseManager.getConnection()) {
                     conn.setAutoCommit(false);
 
-                    PreparedStatement selectStmt = conn.prepareStatement("SELECT balance FROM accounts WHERE account_number = ? FOR UPDATE");
-                    selectStmt.setString(1, accountNumber);
-                    ResultSet rs = selectStmt.executeQuery();
-
-                    if (!rs.next()) {
-                        JOptionPane.showMessageDialog(this, "Account not found!");
-                        conn.rollback();
-                        return;
-                    }
-
-                    double currentBalance = rs.getDouble("balance");
-                    double newBalance;
-
-                    if (type.equals("DEPOSIT")) {
-                        newBalance = currentBalance + amount;
-                    } else {
-                        if (currentBalance < amount) {
-                            JOptionPane.showMessageDialog(this, "Insufficient balance!");
-                            conn.rollback();
-                            return;
+                    try {
+                        double currentBalance;
+                        try (PreparedStatement selectStmt = conn.prepareStatement(
+                                "SELECT balance FROM accounts WHERE account_number = ? FOR UPDATE")) {
+                            selectStmt.setString(1, accountNumber);
+                            try (ResultSet rs = selectStmt.executeQuery()) {
+                                if (!rs.next()) {
+                                    conn.rollback();
+                                    JOptionPane.showMessageDialog(this, "Account not found!");
+                                    return;
+                                }
+                                currentBalance = rs.getDouble("balance");
+                            }
                         }
-                        newBalance = currentBalance - amount;
+
+                        double newBalance;
+                        if (type.equals("DEPOSIT")) {
+                            newBalance = currentBalance + amount;
+                        } else {
+                            if (currentBalance < amount) {
+                                conn.rollback();
+                                JOptionPane.showMessageDialog(this, "Insufficient balance!");
+                                return;
+                            }
+                            newBalance = currentBalance - amount;
+                        }
+
+                        try (PreparedStatement updateStmt = conn.prepareStatement(
+                                "UPDATE accounts SET balance = ? WHERE account_number = ?")) {
+                            updateStmt.setDouble(1, newBalance);
+                            updateStmt.setString(2, accountNumber);
+                            updateStmt.executeUpdate();
+                        }
+
+                        recordTransaction(conn, accountNumber, type, amount, newBalance);
+
+                        conn.commit();
+
+                        JOptionPane.showMessageDialog(this,
+                                type + " successful!\nNew Balance: ₹" + String.format("%.2f", newBalance),
+                                "Success", JOptionPane.INFORMATION_MESSAGE);
+
+                        balanceLabel.setText("Current Balance: ₹" + String.format("%.2f", newBalance));
+                        amountField.setText("");
+
+                    } catch (SQLException ex) {
+                        // Undo the partial update before reporting the failure
+                        conn.rollback();
+                        throw ex;
                     }
-
-                    PreparedStatement updateStmt = conn.prepareStatement("UPDATE accounts SET balance = ? WHERE account_number = ?");
-                    updateStmt.setDouble(1, newBalance);
-                    updateStmt.setString(2, accountNumber);
-                    updateStmt.executeUpdate();
-
-                    recordTransaction(conn, accountNumber, type, amount, newBalance);
-
-                    conn.commit();
-
-                    JOptionPane.showMessageDialog(this,
-                            type + " successful!\nNew Balance: ₹" + String.format("%.2f", newBalance),
-                            "Success", JOptionPane.INFORMATION_MESSAGE);
-
-                    balanceLabel.setText("Current Balance: ₹" + String.format("%.2f", newBalance));
-                    amountField.setText("");
 
                 } catch (SQLException ex) {
                     JOptionPane.showMessageDialog(this, "Transaction failed: " + ex.getMessage());
@@ -1049,57 +1067,56 @@ public class BankManagementSystem extends JFrame {
                 try (Connection conn = DatabaseManager.getConnection()) {
                     conn.setAutoCommit(false);
 
-                    PreparedStatement ps1 = conn.prepareStatement("SELECT balance FROM accounts WHERE account_number = ? FOR UPDATE");
-                    ps1.setString(1, fromAccount);
-                    ResultSet rs1 = ps1.executeQuery();
+                    try {
+                        Double fromBalance = lockBalance(conn, fromAccount);
+                        if (fromBalance == null) {
+                            conn.rollback();
+                            JOptionPane.showMessageDialog(this, "From account not found!");
+                            return;
+                        }
 
-                    if (!rs1.next()) {
-                        JOptionPane.showMessageDialog(this, "From account not found!");
+                        if (fromBalance < amount) {
+                            conn.rollback();
+                            JOptionPane.showMessageDialog(this, "Insufficient balance!");
+                            return;
+                        }
+
+                        Double toBalance = lockBalance(conn, toAccount);
+                        if (toBalance == null) {
+                            conn.rollback();
+                            JOptionPane.showMessageDialog(this, "To account not found!");
+                            return;
+                        }
+
+                        try (PreparedStatement update = conn.prepareStatement(
+                                "UPDATE accounts SET balance = ? WHERE account_number = ?")) {
+                            update.setDouble(1, fromBalance - amount);
+                            update.setString(2, fromAccount);
+                            update.executeUpdate();
+
+                            update.setDouble(1, toBalance + amount);
+                            update.setString(2, toAccount);
+                            update.executeUpdate();
+                        }
+
+                        recordTransaction(conn, fromAccount, "TRANSFER_OUT", amount, fromBalance - amount);
+                        recordTransaction(conn, toAccount, "TRANSFER_IN", amount, toBalance + amount);
+
+                        conn.commit();
+
+                        JOptionPane.showMessageDialog(this,
+                                "Transfer successful!\nAmount: ₹" + String.format("%.2f", amount),
+                                "Success", JOptionPane.INFORMATION_MESSAGE);
+
+                        fromAccountField.setText("");
+                        toAccountField.setText("");
+                        amountField.setText("");
+
+                    } catch (SQLException ex) {
+                        // Undo the partial transfer before reporting the failure
                         conn.rollback();
-                        return;
+                        throw ex;
                     }
-
-                    double fromBalance = rs1.getDouble("balance");
-                    if (fromBalance < amount) {
-                        JOptionPane.showMessageDialog(this, "Insufficient balance!");
-                        conn.rollback();
-                        return;
-                    }
-
-                    PreparedStatement ps2 = conn.prepareStatement("SELECT balance FROM accounts WHERE account_number = ? FOR UPDATE");
-                    ps2.setString(1, toAccount);
-                    ResultSet rs2 = ps2.executeQuery();
-
-                    if (!rs2.next()) {
-                        JOptionPane.showMessageDialog(this, "To account not found!");
-                        conn.rollback();
-                        return;
-                    }
-
-                    double toBalance = rs2.getDouble("balance");
-
-                    PreparedStatement ps3 = conn.prepareStatement("UPDATE accounts SET balance = ? WHERE account_number = ?");
-                    ps3.setDouble(1, fromBalance - amount);
-                    ps3.setString(2, fromAccount);
-                    ps3.executeUpdate();
-
-                    PreparedStatement ps4 = conn.prepareStatement("UPDATE accounts SET balance = ? WHERE account_number = ?");
-                    ps4.setDouble(1, toBalance + amount);
-                    ps4.setString(2, toAccount);
-                    ps4.executeUpdate();
-
-                    recordTransaction(conn, fromAccount, "TRANSFER_OUT", amount, fromBalance - amount);
-                    recordTransaction(conn, toAccount, "TRANSFER_IN", amount, toBalance + amount);
-
-                    conn.commit();
-
-                    JOptionPane.showMessageDialog(this,
-                            "Transfer successful!\nAmount: ₹" + String.format("%.2f", amount),
-                            "Success", JOptionPane.INFORMATION_MESSAGE);
-
-                    fromAccountField.setText("");
-                    toAccountField.setText("");
-                    amountField.setText("");
 
                 } catch (SQLException ex) {
                     JOptionPane.showMessageDialog(this, "Transfer failed: " + ex.getMessage());
@@ -1165,25 +1182,25 @@ public class BankManagementSystem extends JFrame {
                  PreparedStatement pstmt = conn.prepareStatement("SELECT * FROM accounts WHERE account_number = ?")) {
 
                 pstmt.setString(1, accountNumber);
-                ResultSet rs = pstmt.executeQuery();
+                try (ResultSet rs = pstmt.executeQuery()) {
+                    if (rs.next()) {
+                        StringBuilder details = new StringBuilder();
+                        details.append("═══════════════════════════════════════════════\n");
+                        details.append("            ACCOUNT DETAILS\n");
+                        details.append("═══════════════════════════════════════════════\n\n");
+                        details.append(String.format("Account Number  : %s\n", rs.getString("account_number")));
+                        details.append(String.format("Account Holder  : %s\n", rs.getString("name")));
+                        details.append(String.format("Email           : %s\n", rs.getString("email")));
+                        details.append(String.format("Phone           : %s\n", rs.getString("phone")));
+                        details.append(String.format("Account Type    : %s\n", rs.getString("account_type")));
+                        details.append(String.format("Current Balance : ₹%.2f\n", rs.getDouble("balance")));
+                        details.append(String.format("Created Date    : %s\n", rs.getTimestamp("created_date")));
+                        details.append("\n═══════════════════════════════════════════════");
 
-                if (rs.next()) {
-                    StringBuilder details = new StringBuilder();
-                    details.append("═══════════════════════════════════════════════\n");
-                    details.append("            ACCOUNT DETAILS\n");
-                    details.append("═══════════════════════════════════════════════\n\n");
-                    details.append(String.format("Account Number  : %s\n", rs.getString("account_number")));
-                    details.append(String.format("Account Holder  : %s\n", rs.getString("name")));
-                    details.append(String.format("Email           : %s\n", rs.getString("email")));
-                    details.append(String.format("Phone           : %s\n", rs.getString("phone")));
-                    details.append(String.format("Account Type    : %s\n", rs.getString("account_type")));
-                    details.append(String.format("Current Balance : ₹%.2f\n", rs.getDouble("balance")));
-                    details.append(String.format("Created Date    : %s\n", rs.getTimestamp("created_date")));
-                    details.append("\n═══════════════════════════════════════════════");
-
-                    detailsArea.setText(details.toString());
-                } else {
-                    detailsArea.setText("Account not found!");
+                        detailsArea.setText(details.toString());
+                    } else {
+                        detailsArea.setText("Account not found!");
+                    }
                 }
 
             } catch (SQLException ex) {
@@ -1237,8 +1254,6 @@ public class BankManagementSystem extends JFrame {
                          "SELECT * FROM transactions WHERE account_number = ? ORDER BY transaction_date DESC LIMIT 50")) {
 
                 pstmt.setString(1, accountNumber);
-                ResultSet rs = pstmt.executeQuery();
-
                 StringBuilder history = new StringBuilder();
                 history.append("═══════════════════════════════════════════════════════════════════════════\n");
                 history.append("                        TRANSACTION HISTORY\n");
@@ -1248,14 +1263,16 @@ public class BankManagementSystem extends JFrame {
                 history.append("───────────────────────────────────────────────────────────────────────────\n");
 
                 boolean hasRecords = false;
-                while (rs.next()) {
-                    hasRecords = true;
-                    history.append(String.format("%-8d %-18s ₹%-14.2f ₹%-14.2f %s\n",
-                            rs.getInt("transaction_id"),
-                            rs.getString("transaction_type"),
-                            rs.getDouble("amount"),
-                            rs.getDouble("balance_after"),
-                            rs.getTimestamp("transaction_date")));
+                try (ResultSet rs = pstmt.executeQuery()) {
+                    while (rs.next()) {
+                        hasRecords = true;
+                        history.append(String.format("%-8d %-18s ₹%-14.2f ₹%-14.2f %s\n",
+                                rs.getInt("transaction_id"),
+                                rs.getString("transaction_type"),
+                                rs.getDouble("amount"),
+                                rs.getDouble("balance_after"),
+                                rs.getTimestamp("transaction_date")));
+                    }
                 }
 
                 if (!hasRecords) {
@@ -1332,6 +1349,20 @@ public class BankManagementSystem extends JFrame {
 
         gbc.gridx = 1;
         panel.add(field, gbc);
+    }
+
+    /**
+     * Locks the account row for the current database transaction and returns
+     * its balance, or null when the account does not exist.
+     */
+    private Double lockBalance(Connection conn, String accountNumber) throws SQLException {
+        try (PreparedStatement stmt = conn.prepareStatement(
+                "SELECT balance FROM accounts WHERE account_number = ? FOR UPDATE")) {
+            stmt.setString(1, accountNumber);
+            try (ResultSet rs = stmt.executeQuery()) {
+                return rs.next() ? rs.getDouble("balance") : null;
+            }
+        }
     }
 
     /**
