@@ -2,6 +2,7 @@ import javax.swing.*;
 import javax.swing.border.*;
 import java.awt.*;
 import java.awt.event.*;
+import java.math.BigDecimal;
 import java.sql.*;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -184,6 +185,43 @@ class DatabaseManager {
         } catch (Exception e) {
             return false;
         }
+    }
+}
+
+// Input validation helpers
+class InputValidator {
+    /** Largest amount that fits the DECIMAL(15,2) balance column. */
+    private static final BigDecimal MAX_AMOUNT = new BigDecimal("9999999999999.99");
+
+    /**
+     * Parses a money amount typed by the user.
+     * Rejects text that is not a plain number (including NaN and Infinity),
+     * negative values, more than 2 decimal places and values too large for
+     * the database column.
+     *
+     * @throws IllegalArgumentException with a message that can be shown to the user
+     */
+    static double parseAmount(String text, boolean allowZero) {
+        BigDecimal value;
+        try {
+            value = new BigDecimal(text.trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Please enter a valid amount!");
+        }
+
+        if (value.signum() < 0) {
+            throw new IllegalArgumentException("Amount cannot be negative!");
+        }
+        if (value.signum() == 0 && !allowZero) {
+            throw new IllegalArgumentException("Amount must be greater than zero!");
+        }
+        if (value.stripTrailingZeros().scale() > 2) {
+            throw new IllegalArgumentException("Amount can have at most 2 decimal places!");
+        }
+        if (value.compareTo(MAX_AMOUNT) > 0) {
+            throw new IllegalArgumentException("Amount is too large!");
+        }
+        return value.doubleValue();
     }
 }
 
@@ -783,16 +821,11 @@ public class BankManagementSystem extends JFrame {
                 String name = nameField.getText().trim();
                 String email = emailField.getText().trim();
                 String phone = phoneField.getText().trim();
-                double deposit = Double.parseDouble(initialDepositField.getText().trim());
+                double deposit = InputValidator.parseAmount(initialDepositField.getText(), true);
                 String accountType = (String) accountTypeBox.getSelectedItem();
 
                 if (name.isEmpty() || phone.isEmpty()) {
                     JOptionPane.showMessageDialog(this, "Name and Phone are required!");
-                    return;
-                }
-
-                if (deposit < 0) {
-                    JOptionPane.showMessageDialog(this, "Initial deposit cannot be negative!");
                     return;
                 }
 
@@ -843,8 +876,8 @@ public class BankManagementSystem extends JFrame {
                     JOptionPane.showMessageDialog(this, "Database error: " + ex.getMessage());
                 }
 
-            } catch (NumberFormatException ex) {
-                JOptionPane.showMessageDialog(this, "Please enter a valid deposit amount!");
+            } catch (IllegalArgumentException ex) {
+                JOptionPane.showMessageDialog(this, "Initial deposit: " + ex.getMessage());
             }
         });
 
@@ -935,12 +968,12 @@ public class BankManagementSystem extends JFrame {
         transactBtn.addActionListener(e -> {
             try {
                 String accountNumber = accountField.getText().trim();
-                double amount = Double.parseDouble(amountField.getText().trim());
-
-                if (accountNumber.isEmpty() || amount <= 0) {
-                    JOptionPane.showMessageDialog(this, "Please enter valid details!");
+                if (accountNumber.isEmpty()) {
+                    JOptionPane.showMessageDialog(this, "Please enter account number!");
                     return;
                 }
+
+                double amount = InputValidator.parseAmount(amountField.getText(), false);
 
                 try (Connection conn = DatabaseManager.getConnection()) {
                     conn.setAutoCommit(false);
@@ -1000,8 +1033,8 @@ public class BankManagementSystem extends JFrame {
                     JOptionPane.showMessageDialog(this, "Transaction failed: " + ex.getMessage());
                 }
 
-            } catch (NumberFormatException ex) {
-                JOptionPane.showMessageDialog(this, "Please enter a valid amount!");
+            } catch (IllegalArgumentException ex) {
+                JOptionPane.showMessageDialog(this, ex.getMessage());
             }
         });
 
@@ -1052,12 +1085,12 @@ public class BankManagementSystem extends JFrame {
             try {
                 String fromAccount = fromAccountField.getText().trim();
                 String toAccount = toAccountField.getText().trim();
-                double amount = Double.parseDouble(amountField.getText().trim());
-
-                if (fromAccount.isEmpty() || toAccount.isEmpty() || amount <= 0) {
-                    JOptionPane.showMessageDialog(this, "Please enter valid details!");
+                if (fromAccount.isEmpty() || toAccount.isEmpty()) {
+                    JOptionPane.showMessageDialog(this, "Please enter both account numbers!");
                     return;
                 }
+
+                double amount = InputValidator.parseAmount(amountField.getText(), false);
 
                 if (fromAccount.equals(toAccount)) {
                     JOptionPane.showMessageDialog(this, "Cannot transfer to the same account!");
@@ -1122,8 +1155,8 @@ public class BankManagementSystem extends JFrame {
                     JOptionPane.showMessageDialog(this, "Transfer failed: " + ex.getMessage());
                 }
 
-            } catch (NumberFormatException ex) {
-                JOptionPane.showMessageDialog(this, "Please enter a valid amount!");
+            } catch (IllegalArgumentException ex) {
+                JOptionPane.showMessageDialog(this, ex.getMessage());
             }
         });
 
