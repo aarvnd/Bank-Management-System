@@ -948,6 +948,12 @@ public class BankManagementSystem extends JFrame {
             try (Connection conn = DatabaseManager.getConnection();
                  PreparedStatement pstmt = conn.prepareStatement("SELECT balance, name FROM accounts WHERE account_number = ?")) {
 
+                if (!canAccess(conn, accountNumber)) {
+                    JOptionPane.showMessageDialog(this, "You can only access your own accounts!");
+                    balanceLabel.setText("Current Balance: ₹0.00");
+                    return;
+                }
+
                 pstmt.setString(1, accountNumber);
                 try (ResultSet rs = pstmt.executeQuery()) {
                     if (rs.next()) {
@@ -979,6 +985,15 @@ public class BankManagementSystem extends JFrame {
                     conn.setAutoCommit(false);
 
                     try {
+                        // Anyone may deposit into an account, but only the owner
+                        // (or an administrator) may withdraw or see the balance.
+                        boolean ownAccount = canAccess(conn, accountNumber);
+                        if (!ownAccount && !type.equals("DEPOSIT")) {
+                            conn.rollback();
+                            JOptionPane.showMessageDialog(this, "You can only access your own accounts!");
+                            return;
+                        }
+
                         double currentBalance;
                         try (PreparedStatement selectStmt = conn.prepareStatement(
                                 "SELECT balance FROM accounts WHERE account_number = ? FOR UPDATE")) {
@@ -1016,11 +1031,16 @@ public class BankManagementSystem extends JFrame {
 
                         conn.commit();
 
-                        JOptionPane.showMessageDialog(this,
-                                type + " successful!\nNew Balance: ₹" + String.format("%.2f", newBalance),
-                                "Success", JOptionPane.INFORMATION_MESSAGE);
-
-                        balanceLabel.setText("Current Balance: ₹" + String.format("%.2f", newBalance));
+                        if (ownAccount) {
+                            JOptionPane.showMessageDialog(this,
+                                    type + " successful!\nNew Balance: ₹" + String.format("%.2f", newBalance),
+                                    "Success", JOptionPane.INFORMATION_MESSAGE);
+                            balanceLabel.setText("Current Balance: ₹" + String.format("%.2f", newBalance));
+                        } else {
+                            JOptionPane.showMessageDialog(this,
+                                    type + " successful!\nAmount: ₹" + String.format("%.2f", amount),
+                                    "Success", JOptionPane.INFORMATION_MESSAGE);
+                        }
                         amountField.setText("");
 
                     } catch (SQLException ex) {
@@ -1101,6 +1121,12 @@ public class BankManagementSystem extends JFrame {
                     conn.setAutoCommit(false);
 
                     try {
+                        if (!canAccess(conn, fromAccount)) {
+                            conn.rollback();
+                            JOptionPane.showMessageDialog(this, "You can only transfer money out of your own accounts!");
+                            return;
+                        }
+
                         Double fromBalance = lockBalance(conn, fromAccount);
                         if (fromBalance == null) {
                             conn.rollback();
@@ -1214,6 +1240,11 @@ public class BankManagementSystem extends JFrame {
             try (Connection conn = DatabaseManager.getConnection();
                  PreparedStatement pstmt = conn.prepareStatement("SELECT * FROM accounts WHERE account_number = ?")) {
 
+                if (!canAccess(conn, accountNumber)) {
+                    detailsArea.setText("You can only access your own accounts!");
+                    return;
+                }
+
                 pstmt.setString(1, accountNumber);
                 try (ResultSet rs = pstmt.executeQuery()) {
                     if (rs.next()) {
@@ -1286,7 +1317,13 @@ public class BankManagementSystem extends JFrame {
                  PreparedStatement pstmt = conn.prepareStatement(
                          "SELECT * FROM transactions WHERE account_number = ? ORDER BY transaction_date DESC LIMIT 50")) {
 
+                if (!canAccess(conn, accountNumber)) {
+                    historyArea.setText("You can only access your own accounts!");
+                    return;
+                }
+
                 pstmt.setString(1, accountNumber);
+
                 StringBuilder history = new StringBuilder();
                 history.append("═══════════════════════════════════════════════════════════════════════════\n");
                 history.append("                        TRANSACTION HISTORY\n");
@@ -1382,6 +1419,24 @@ public class BankManagementSystem extends JFrame {
 
         gbc.gridx = 1;
         panel.add(field, gbc);
+    }
+
+    /**
+     * Customers may only operate on their own accounts; administrators may
+     * operate on any account. An account that does not exist is treated as
+     * accessible so that the caller can report it as "not found".
+     */
+    private boolean canAccess(Connection conn, String accountNumber) throws SQLException {
+        if (currentUser.isAdmin()) {
+            return true;
+        }
+        try (PreparedStatement stmt = conn.prepareStatement(
+                "SELECT user_id FROM accounts WHERE account_number = ?")) {
+            stmt.setString(1, accountNumber);
+            try (ResultSet rs = stmt.executeQuery()) {
+                return !rs.next() || rs.getInt("user_id") == currentUser.getUserId();
+            }
+        }
     }
 
     /**
