@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 import java.sql.*;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.regex.Pattern;
 
 // Database Manager Class
 class DatabaseManager {
@@ -192,6 +193,19 @@ class DatabaseManager {
 class InputValidator {
     /** Largest amount that fits the DECIMAL(15,2) balance column. */
     private static final BigDecimal MAX_AMOUNT = new BigDecimal("9999999999999.99");
+
+    private static final Pattern EMAIL = Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
+
+    /** 10 to 14 digits with an optional leading +, which fits the VARCHAR(15) phone column. */
+    private static final Pattern PHONE = Pattern.compile("^\\+?[0-9]{10,14}$");
+
+    static boolean isValidEmail(String email) {
+        return email != null && email.length() <= 100 && EMAIL.matcher(email).matches();
+    }
+
+    static boolean isValidPhone(String phone) {
+        return phone != null && PHONE.matcher(phone).matches();
+    }
 
     /**
      * Parses a money amount typed by the user.
@@ -575,6 +589,17 @@ class SignUpFrame extends JFrame {
                 return;
             }
 
+            // Email and phone are optional, but must be well formed when given
+            if (!email.isEmpty() && !InputValidator.isValidEmail(email)) {
+                JOptionPane.showMessageDialog(this, "Please enter a valid email address!");
+                return;
+            }
+
+            if (!phone.isEmpty() && !InputValidator.isValidPhone(phone)) {
+                JOptionPane.showMessageDialog(this, "Phone number must be 10 to 14 digits!");
+                return;
+            }
+
             try (Connection conn = DatabaseManager.getConnection();
                  PreparedStatement pstmt = conn.prepareStatement(
                          "INSERT INTO users (username, password, full_name, email, phone, user_type) VALUES (?, ?, ?, ?, ?, ?)")) {
@@ -826,6 +851,16 @@ public class BankManagementSystem extends JFrame {
 
                 if (name.isEmpty() || phone.isEmpty()) {
                     JOptionPane.showMessageDialog(this, "Name and Phone are required!");
+                    return;
+                }
+
+                if (!InputValidator.isValidPhone(phone)) {
+                    JOptionPane.showMessageDialog(this, "Phone number must be 10 to 14 digits!");
+                    return;
+                }
+
+                if (!email.isEmpty() && !InputValidator.isValidEmail(email)) {
+                    JOptionPane.showMessageDialog(this, "Please enter a valid email address!");
                     return;
                 }
 
