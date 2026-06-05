@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 import java.sql.*;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.util.regex.Pattern;
 
 // Database Manager Class
@@ -864,34 +865,10 @@ public class BankManagementSystem extends JFrame {
                     return;
                 }
 
-                String accountNumber = "ACC" + System.currentTimeMillis();
-
-                try (Connection conn = DatabaseManager.getConnection();
-                     PreparedStatement pstmt = conn.prepareStatement(
-                             "INSERT INTO accounts (account_number, user_id, name, email, phone, balance, account_type) VALUES (?, ?, ?, ?, ?, ?, ?)")) {
-
+                try (Connection conn = DatabaseManager.getConnection()) {
                     conn.setAutoCommit(false);
 
-                    try {
-                        pstmt.setString(1, accountNumber);
-                        pstmt.setInt(2, currentUser.getUserId());
-                        pstmt.setString(3, name);
-                        pstmt.setString(4, email.isEmpty() ? null : email);
-                        pstmt.setString(5, phone);
-                        pstmt.setDouble(6, deposit);
-                        pstmt.setString(7, accountType);
-
-                        pstmt.executeUpdate();
-
-                        if (deposit > 0) {
-                            recordTransaction(conn, accountNumber, "INITIAL_DEPOSIT", deposit, deposit);
-                        }
-
-                        conn.commit();
-                    } catch (SQLException ex) {
-                        conn.rollback();
-                        throw ex;
-                    }
+                    String accountNumber = insertAccount(conn, name, email, phone, deposit, accountType);
 
                     JOptionPane.showMessageDialog(this,
                             "Bank account created successfully!\nAccount Number: " + accountNumber +
@@ -1454,6 +1431,53 @@ public class BankManagementSystem extends JFrame {
 
         gbc.gridx = 1;
         panel.add(field, gbc);
+    }
+
+    private static final SecureRandom RANDOM = new SecureRandom();
+    private static final int MAX_ACCOUNT_NUMBER_ATTEMPTS = 5;
+
+    /** "ACC" followed by 12 random digits. */
+    private static String generateAccountNumber() {
+        return String.format("ACC%012d", RANDOM.nextLong(1_000_000_000_000L));
+    }
+
+    /**
+     * Inserts a new account together with its initial deposit in one database
+     * transaction. Account numbers used to be built from the clock, so two
+     * accounts created in the same millisecond got the same number; now the
+     * number is random and a new one is tried if it is already taken.
+     */
+    private String insertAccount(Connection conn, String name, String email, String phone,
+                                 double deposit, String accountType) throws SQLException {
+        for (int attempt = 1; ; attempt++) {
+            String accountNumber = generateAccountNumber();
+            try (PreparedStatement pstmt = conn.prepareStatement(
+                    "INSERT INTO accounts (account_number, user_id, name, email, phone, balance, account_type) VALUES (?, ?, ?, ?, ?, ?, ?)")) {
+                pstmt.setString(1, accountNumber);
+                pstmt.setInt(2, currentUser.getUserId());
+                pstmt.setString(3, name);
+                pstmt.setString(4, email.isEmpty() ? null : email);
+                pstmt.setString(5, phone);
+                pstmt.setDouble(6, deposit);
+                pstmt.setString(7, accountType);
+                pstmt.executeUpdate();
+
+                if (deposit > 0) {
+                    recordTransaction(conn, accountNumber, "INITIAL_DEPOSIT", deposit, deposit);
+                }
+
+                conn.commit();
+                return accountNumber;
+            } catch (SQLIntegrityConstraintViolationException ex) {
+                conn.rollback();
+                if (attempt == MAX_ACCOUNT_NUMBER_ATTEMPTS) {
+                    throw ex;
+                }
+            } catch (SQLException ex) {
+                conn.rollback();
+                throw ex;
+            }
+        }
     }
 
     /**
