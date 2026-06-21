@@ -3,6 +3,7 @@ import javax.swing.border.*;
 import java.awt.*;
 import java.awt.event.*;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.*;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -209,14 +210,16 @@ class InputValidator {
     }
 
     /**
-     * Parses a money amount typed by the user.
+     * Parses a money amount typed by the user. Money is handled as
+     * BigDecimal everywhere, because double cannot represent values such as
+     * 0.10 exactly.
      * Rejects text that is not a plain number (including NaN and Infinity),
      * negative values, more than 2 decimal places and values too large for
      * the database column.
      *
      * @throws IllegalArgumentException with a message that can be shown to the user
      */
-    static double parseAmount(String text, boolean allowZero) {
+    static BigDecimal parseAmount(String text, boolean allowZero) {
         BigDecimal value;
         try {
             value = new BigDecimal(text.trim());
@@ -236,7 +239,7 @@ class InputValidator {
         if (value.compareTo(MAX_AMOUNT) > 0) {
             throw new IllegalArgumentException("Amount is too large!");
         }
-        return value.doubleValue();
+        return value.setScale(2, RoundingMode.UNNECESSARY);
     }
 }
 
@@ -847,7 +850,7 @@ public class BankManagementSystem extends JFrame {
                 String name = nameField.getText().trim();
                 String email = emailField.getText().trim();
                 String phone = phoneField.getText().trim();
-                double deposit = InputValidator.parseAmount(initialDepositField.getText(), true);
+                BigDecimal deposit = InputValidator.parseAmount(initialDepositField.getText(), true);
                 String accountType = (String) accountTypeBox.getSelectedItem();
 
                 if (name.isEmpty() || phone.isEmpty()) {
@@ -969,7 +972,7 @@ public class BankManagementSystem extends JFrame {
                 pstmt.setString(1, accountNumber);
                 try (ResultSet rs = pstmt.executeQuery()) {
                     if (rs.next()) {
-                        double balance = rs.getDouble("balance");
+                        BigDecimal balance = rs.getBigDecimal("balance");
                         String name = rs.getString("name");
                         balanceLabel.setText("Current Balance: ₹" + String.format("%.2f", balance) + " (" + name + ")");
                     } else {
@@ -991,7 +994,7 @@ public class BankManagementSystem extends JFrame {
                     return;
                 }
 
-                double amount = InputValidator.parseAmount(amountField.getText(), false);
+                BigDecimal amount = InputValidator.parseAmount(amountField.getText(), false);
 
                 try (Connection conn = DatabaseManager.getConnection()) {
                     conn.setAutoCommit(false);
@@ -1006,7 +1009,7 @@ public class BankManagementSystem extends JFrame {
                             return;
                         }
 
-                        double currentBalance;
+                        BigDecimal currentBalance;
                         try (PreparedStatement selectStmt = conn.prepareStatement(
                                 "SELECT balance FROM accounts WHERE account_number = ? FOR UPDATE")) {
                             selectStmt.setString(1, accountNumber);
@@ -1016,25 +1019,25 @@ public class BankManagementSystem extends JFrame {
                                     JOptionPane.showMessageDialog(this, "Account not found!");
                                     return;
                                 }
-                                currentBalance = rs.getDouble("balance");
+                                currentBalance = rs.getBigDecimal("balance");
                             }
                         }
 
-                        double newBalance;
+                        BigDecimal newBalance;
                         if (type.equals("DEPOSIT")) {
-                            newBalance = currentBalance + amount;
+                            newBalance = currentBalance.add(amount);
                         } else {
-                            if (currentBalance < amount) {
+                            if (currentBalance.compareTo(amount) < 0) {
                                 conn.rollback();
                                 JOptionPane.showMessageDialog(this, "Insufficient balance!");
                                 return;
                             }
-                            newBalance = currentBalance - amount;
+                            newBalance = currentBalance.subtract(amount);
                         }
 
                         try (PreparedStatement updateStmt = conn.prepareStatement(
                                 "UPDATE accounts SET balance = ? WHERE account_number = ?")) {
-                            updateStmt.setDouble(1, newBalance);
+                            updateStmt.setBigDecimal(1, newBalance);
                             updateStmt.setString(2, accountNumber);
                             updateStmt.executeUpdate();
                         }
@@ -1122,7 +1125,7 @@ public class BankManagementSystem extends JFrame {
                     return;
                 }
 
-                double amount = InputValidator.parseAmount(amountField.getText(), false);
+                BigDecimal amount = InputValidator.parseAmount(amountField.getText(), false);
 
                 if (fromAccount.equals(toAccount)) {
                     JOptionPane.showMessageDialog(this, "Cannot transfer to the same account!");
@@ -1139,20 +1142,20 @@ public class BankManagementSystem extends JFrame {
                             return;
                         }
 
-                        Double fromBalance = lockBalance(conn, fromAccount);
+                        BigDecimal fromBalance = lockBalance(conn, fromAccount);
                         if (fromBalance == null) {
                             conn.rollback();
                             JOptionPane.showMessageDialog(this, "From account not found!");
                             return;
                         }
 
-                        if (fromBalance < amount) {
+                        if (fromBalance.compareTo(amount) < 0) {
                             conn.rollback();
                             JOptionPane.showMessageDialog(this, "Insufficient balance!");
                             return;
                         }
 
-                        Double toBalance = lockBalance(conn, toAccount);
+                        BigDecimal toBalance = lockBalance(conn, toAccount);
                         if (toBalance == null) {
                             conn.rollback();
                             JOptionPane.showMessageDialog(this, "To account not found!");
@@ -1161,17 +1164,17 @@ public class BankManagementSystem extends JFrame {
 
                         try (PreparedStatement update = conn.prepareStatement(
                                 "UPDATE accounts SET balance = ? WHERE account_number = ?")) {
-                            update.setDouble(1, fromBalance - amount);
+                            update.setBigDecimal(1, fromBalance.subtract(amount));
                             update.setString(2, fromAccount);
                             update.executeUpdate();
 
-                            update.setDouble(1, toBalance + amount);
+                            update.setBigDecimal(1, toBalance.add(amount));
                             update.setString(2, toAccount);
                             update.executeUpdate();
                         }
 
-                        recordTransaction(conn, fromAccount, "TRANSFER_OUT", amount, fromBalance - amount);
-                        recordTransaction(conn, toAccount, "TRANSFER_IN", amount, toBalance + amount);
+                        recordTransaction(conn, fromAccount, "TRANSFER_OUT", amount, fromBalance.subtract(amount));
+                        recordTransaction(conn, toAccount, "TRANSFER_IN", amount, toBalance.add(amount));
 
                         conn.commit();
 
@@ -1269,7 +1272,7 @@ public class BankManagementSystem extends JFrame {
                         details.append(String.format("Email           : %s\n", rs.getString("email")));
                         details.append(String.format("Phone           : %s\n", rs.getString("phone")));
                         details.append(String.format("Account Type    : %s\n", rs.getString("account_type")));
-                        details.append(String.format("Current Balance : ₹%.2f\n", rs.getDouble("balance")));
+                        details.append(String.format("Current Balance : ₹%.2f\n", rs.getBigDecimal("balance")));
                         details.append(String.format("Created Date    : %s\n", rs.getTimestamp("created_date")));
                         details.append("\n═══════════════════════════════════════════════");
 
@@ -1351,8 +1354,8 @@ public class BankManagementSystem extends JFrame {
                         history.append(String.format("%-8d %-18s ₹%-14.2f ₹%-14.2f %s\n",
                                 rs.getInt("transaction_id"),
                                 rs.getString("transaction_type"),
-                                rs.getDouble("amount"),
-                                rs.getDouble("balance_after"),
+                                rs.getBigDecimal("amount"),
+                                rs.getBigDecimal("balance_after"),
                                 rs.getTimestamp("transaction_date")));
                     }
                 }
@@ -1448,7 +1451,7 @@ public class BankManagementSystem extends JFrame {
      * number is random and a new one is tried if it is already taken.
      */
     private String insertAccount(Connection conn, String name, String email, String phone,
-                                 double deposit, String accountType) throws SQLException {
+                                 BigDecimal deposit, String accountType) throws SQLException {
         for (int attempt = 1; ; attempt++) {
             String accountNumber = generateAccountNumber();
             try (PreparedStatement pstmt = conn.prepareStatement(
@@ -1458,11 +1461,11 @@ public class BankManagementSystem extends JFrame {
                 pstmt.setString(3, name);
                 pstmt.setString(4, email.isEmpty() ? null : email);
                 pstmt.setString(5, phone);
-                pstmt.setDouble(6, deposit);
+                pstmt.setBigDecimal(6, deposit);
                 pstmt.setString(7, accountType);
                 pstmt.executeUpdate();
 
-                if (deposit > 0) {
+                if (deposit.signum() > 0) {
                     recordTransaction(conn, accountNumber, "INITIAL_DEPOSIT", deposit, deposit);
                 }
 
@@ -1502,12 +1505,12 @@ public class BankManagementSystem extends JFrame {
      * Locks the account row for the current database transaction and returns
      * its balance, or null when the account does not exist.
      */
-    private Double lockBalance(Connection conn, String accountNumber) throws SQLException {
+    private BigDecimal lockBalance(Connection conn, String accountNumber) throws SQLException {
         try (PreparedStatement stmt = conn.prepareStatement(
                 "SELECT balance FROM accounts WHERE account_number = ? FOR UPDATE")) {
             stmt.setString(1, accountNumber);
             try (ResultSet rs = stmt.executeQuery()) {
-                return rs.next() ? rs.getDouble("balance") : null;
+                return rs.next() ? rs.getBigDecimal("balance") : null;
             }
         }
     }
@@ -1518,13 +1521,13 @@ public class BankManagementSystem extends JFrame {
      * connection would wait on the row lock held by the caller.
      */
     private void recordTransaction(Connection conn, String accountNumber, String type,
-                                   double amount, double balanceAfter) throws SQLException {
+                                   BigDecimal amount, BigDecimal balanceAfter) throws SQLException {
         try (PreparedStatement pstmt = conn.prepareStatement(
                 "INSERT INTO transactions (account_number, transaction_type, amount, balance_after) VALUES (?, ?, ?, ?)")) {
             pstmt.setString(1, accountNumber);
             pstmt.setString(2, type);
-            pstmt.setDouble(3, amount);
-            pstmt.setDouble(4, balanceAfter);
+            pstmt.setBigDecimal(3, amount);
+            pstmt.setBigDecimal(4, balanceAfter);
             pstmt.executeUpdate();
         }
     }
