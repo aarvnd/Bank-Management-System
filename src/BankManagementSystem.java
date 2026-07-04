@@ -5,10 +5,15 @@ import java.awt.event.*;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.*;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.util.Base64;
 import java.util.regex.Pattern;
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
 
 // Database Manager Class
 class DatabaseManager {
@@ -111,7 +116,7 @@ class DatabaseManager {
                 PreparedStatement ps = conn.prepareStatement(
                         "INSERT INTO users (username, password, full_name, user_type) VALUES (?, ?, ?, ?)");
                 ps.setString(1, "admin");
-                ps.setString(2, hashPassword("admin123"));
+                ps.setString(2, PasswordHasher.hash("admin123"));
                 ps.setString(3, "System Administrator");
                 ps.setString(4, "ADMIN");
                 ps.executeUpdate();
@@ -163,7 +168,82 @@ class DatabaseManager {
         }
     }
 
-    public static String hashPassword(String password) {
+    public static boolean testConnection() {
+        try {
+            Class.forName("com.mysql.cj.jdbc.Driver");
+            Connection conn = DriverManager.getConnection(URL, USER, PASSWORD);
+            conn.close();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+}
+
+// Password hashing
+class PasswordHasher {
+    private static final String PREFIX = "pbkdf2";
+    private static final int ITERATIONS = 210_000;
+    private static final int SALT_BYTES = 16;
+    private static final int KEY_BITS = 256;
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    /**
+     * Hashes a password with PBKDF2 and a random salt.
+     * Stored format: pbkdf2$iterations$salt$hash (salt and hash in Base64).
+     */
+    static String hash(String password) {
+        byte[] salt = new byte[SALT_BYTES];
+        RANDOM.nextBytes(salt);
+        byte[] key = pbkdf2(password, salt, ITERATIONS);
+        return PREFIX + "$" + ITERATIONS + "$"
+                + Base64.getEncoder().encodeToString(salt) + "$"
+                + Base64.getEncoder().encodeToString(key);
+    }
+
+    /** Checks a password against a stored hash, in the new or the old format. */
+    static boolean verify(String password, String stored) {
+        if (stored == null) {
+            return false;
+        }
+        if (needsUpgrade(stored)) {
+            return MessageDigest.isEqual(
+                    legacySha256(password).getBytes(StandardCharsets.UTF_8),
+                    stored.getBytes(StandardCharsets.UTF_8));
+        }
+
+        String[] parts = stored.split("\\$");
+        if (parts.length != 4) {
+            return false;
+        }
+        try {
+            int iterations = Integer.parseInt(parts[1]);
+            byte[] salt = Base64.getDecoder().decode(parts[2]);
+            byte[] expected = Base64.getDecoder().decode(parts[3]);
+            return MessageDigest.isEqual(expected, pbkdf2(password, salt, iterations));
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    /** True for hashes created before PBKDF2 was introduced (unsalted SHA-256). */
+    static boolean needsUpgrade(String stored) {
+        return !stored.startsWith(PREFIX + "$");
+    }
+
+    private static byte[] pbkdf2(String password, byte[] salt, int iterations) {
+        PBEKeySpec spec = new PBEKeySpec(password.toCharArray(), salt, iterations, KEY_BITS);
+        try {
+            return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("PBKDF2 is not available", e);
+        } finally {
+            spec.clearPassword();
+        }
+    }
+
+    /** The old unsalted hash, kept only so that existing users can still log in. */
+    static String legacySha256(String password) {
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             byte[] hash = md.digest(password.getBytes());
@@ -176,17 +256,6 @@ class DatabaseManager {
             return hexString.toString();
         } catch (NoSuchAlgorithmException e) {
             throw new RuntimeException(e);
-        }
-    }
-
-    public static boolean testConnection() {
-        try {
-            Class.forName("com.mysql.cj.jdbc.Driver");
-            Connection conn = DriverManager.getConnection(URL, USER, PASSWORD);
-            conn.close();
-            return true;
-        } catch (Exception e) {
-            return false;
         }
     }
 }
@@ -434,18 +503,27 @@ class LoginFrame extends JFrame {
 
             try (Connection conn = DatabaseManager.getConnection();
                  PreparedStatement pstmt = conn.prepareStatement(
-                         "SELECT * FROM users WHERE username = ? AND password = ?")) {
+                         "SELECT * FROM users WHERE username = ?")) {
 
                 pstmt.setString(1, username);
-                pstmt.setString(2, DatabaseManager.hashPassword(password));
                 try (ResultSet rs = pstmt.executeQuery()) {
-                    if (rs.next()) {
+                    if (rs.next() && PasswordHasher.verify(password, rs.getString("password"))) {
                         User user = new User(
                                 rs.getInt("user_id"),
                                 rs.getString("username"),
                                 rs.getString("full_name"),
                                 rs.getString("user_type")
                         );
+
+                        // Replace an old unsalted hash now that the password is known
+                        if (PasswordHasher.needsUpgrade(rs.getString("password"))) {
+                            try (PreparedStatement update = conn.prepareStatement(
+                                    "UPDATE users SET password = ? WHERE user_id = ?")) {
+                                update.setString(1, PasswordHasher.hash(password));
+                                update.setInt(2, user.getUserId());
+                                update.executeUpdate();
+                            }
+                        }
 
                         JOptionPane.showMessageDialog(this,
                                 "Welcome, " + user.getFullName() + "!",
@@ -609,7 +687,7 @@ class SignUpFrame extends JFrame {
                          "INSERT INTO users (username, password, full_name, email, phone, user_type) VALUES (?, ?, ?, ?, ?, ?)")) {
 
                 pstmt.setString(1, username);
-                pstmt.setString(2, DatabaseManager.hashPassword(password));
+                pstmt.setString(2, PasswordHasher.hash(password));
                 pstmt.setString(3, fullName);
                 pstmt.setString(4, email.isEmpty() ? null : email);
                 pstmt.setString(5, phone.isEmpty() ? null : phone);

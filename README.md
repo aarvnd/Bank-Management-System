@@ -4,7 +4,7 @@ A desktop banking application built with Java Swing and MySQL. Customers can sig
 
 ## Features
 
-- Login and sign up with hashed passwords
+- Login and sign up with salted PBKDF2 password hashes
 - Separate customer and administrator roles
 - Open Savings, Current and Fixed Deposit accounts with an initial deposit
 - Deposit and withdraw money with a live balance check
