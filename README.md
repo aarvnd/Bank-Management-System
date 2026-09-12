@@ -21,13 +21,14 @@ A desktop banking application built with Java Swing and MySQL. Customers can sig
 | User interface | Java Swing |
 | Database | MySQL 8 or newer |
 | Database access | JDBC with MySQL Connector/J 9.5.0 |
+| Build tool | Apache Maven |
 | IDE | IntelliJ IDEA |
 
 ## Prerequisites
 
 - JDK 21 or newer
+- Apache Maven 3.9 or newer
 - MySQL server (by default on `localhost:3306`)
-- [MySQL Connector/J](https://dev.mysql.com/downloads/connector/j/) jar file
 
 ## Setup
 
@@ -65,16 +66,13 @@ A desktop banking application built with Java Swing and MySQL. Customers can sig
 
    In IntelliJ IDEA set them under **Run > Edit Configurations > Environment variables**.
 
-4. Compile and run, with the Connector/J jar on the classpath:
+4. Build and run with Maven. The MySQL driver is downloaded automatically:
 
    ```bash
-   javac -d out src/BankManagementSystem.java
-   java -cp "out:path/to/mysql-connector-j-9.5.0.jar" BankManagementSystem
+   mvn compile exec:java
    ```
 
-   On Windows use `;` instead of `:` in the classpath.
-
-   In IntelliJ IDEA: open the project, add the Connector/J jar under **File > Project Structure > Libraries**, then run `BankManagementSystem`.
+   In IntelliJ IDEA: open the project folder, let it import `pom.xml`, then run `BankManagementSystem`.
 
 The application creates the `bank_db` database and all tables by itself the first time it starts.
 
@@ -103,8 +101,11 @@ Screenshots of the login screen, dashboard and transaction screens will be added
 ```
 Bank-Management-System/
 ├── src/
-│   └── BankManagementSystem.java   # Database manager, login, sign up and main application
-├── Bank Project.iml                # IntelliJ IDEA module file
+│   └── main/
+│       └── java/
+│           └── BankManagementSystem.java   # Database manager, login, sign up and main application
+├── pom.xml                                 # Maven build file
+├── Bank Project.iml                        # IntelliJ IDEA module file
 ├── LICENSE
 └── README.md
 ```
