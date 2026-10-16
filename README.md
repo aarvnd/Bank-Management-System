@@ -103,7 +103,14 @@ Bank-Management-System/
 ├── src/
 │   └── main/
 │       └── java/
-│           └── BankManagementSystem.java   # Database manager, login, sign up and main application
+│           ├── BankManagementSystem.java   # Main window: dashboard and all account screens
+│           ├── DatabaseManager.java        # Connection settings and table creation
+│           ├── InputValidator.java         # Amount, email and phone validation
+│           ├── LoginFrame.java             # Login screen
+│           ├── PasswordHasher.java         # PBKDF2 password hashing
+│           ├── SignUpFrame.java            # Sign up screen
+│           ├── SplashScreen.java           # Loading screen shown at startup
+│           └── User.java                   # Logged-in user model
 ├── pom.xml                                 # Maven build file
 ├── Bank Project.iml                        # IntelliJ IDEA module file
 ├── LICENSE
