@@ -105,6 +105,7 @@ Bank-Management-System/
 │       └── java/
 │           ├── BankManagementSystem.java   # Main window: dashboard and all account screens
 │           ├── DatabaseManager.java        # Connection settings and table creation
+│           ├── FormUtils.java              # Form helpers shared by the screens
 │           ├── InputValidator.java         # Amount, email and phone validation
 │           ├── LoginFrame.java             # Login screen
 │           ├── PasswordHasher.java         # PBKDF2 password hashing

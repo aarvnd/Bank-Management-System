@@ -37,8 +37,8 @@ class SignUpFrame extends JFrame {
         gbc.insets = new Insets(10, 10, 10, 10);
         gbc.fill = GridBagConstraints.HORIZONTAL;
 
-        JTextField fullNameField = createTextField();
-        JTextField usernameField = createTextField();
+        JTextField fullNameField = FormUtils.createTextField();
+        JTextField usernameField = FormUtils.createTextField();
         JPasswordField passwordField = new JPasswordField();
         passwordField.setFont(new Font("Segoe UI", Font.PLAIN, 14));
         passwordField.setPreferredSize(new Dimension(200, 35));
@@ -47,15 +47,15 @@ class SignUpFrame extends JFrame {
         confirmPasswordField.setFont(new Font("Segoe UI", Font.PLAIN, 14));
         confirmPasswordField.setPreferredSize(new Dimension(200, 35));
 
-        JTextField emailField = createTextField();
-        JTextField phoneField = createTextField();
+        JTextField emailField = FormUtils.createTextField();
+        JTextField phoneField = FormUtils.createTextField();
 
-        addFormField(formPanel, gbc, 0, "Full Name:", fullNameField);
-        addFormField(formPanel, gbc, 1, "Username:", usernameField);
-        addFormField(formPanel, gbc, 2, "Password:", passwordField);
-        addFormField(formPanel, gbc, 3, "Confirm Password:", confirmPasswordField);
-        addFormField(formPanel, gbc, 4, "Email:", emailField);
-        addFormField(formPanel, gbc, 5, "Phone:", phoneField);
+        FormUtils.addFormField(formPanel, gbc, 0, "Full Name:", fullNameField);
+        FormUtils.addFormField(formPanel, gbc, 1, "Username:", usernameField);
+        FormUtils.addFormField(formPanel, gbc, 2, "Password:", passwordField);
+        FormUtils.addFormField(formPanel, gbc, 3, "Confirm Password:", confirmPasswordField);
+        FormUtils.addFormField(formPanel, gbc, 4, "Email:", emailField);
+        FormUtils.addFormField(formPanel, gbc, 5, "Phone:", phoneField);
 
         // Buttons
         JButton signUpBtn = new JButton("Create Account");
@@ -164,24 +164,5 @@ class SignUpFrame extends JFrame {
         mainPanel.add(formPanel, BorderLayout.CENTER);
 
         add(mainPanel);
-    }
-
-    private JTextField createTextField() {
-        JTextField field = new JTextField();
-        field.setFont(new Font("Segoe UI", Font.PLAIN, 14));
-        field.setPreferredSize(new Dimension(200, 35));
-        return field;
-    }
-
-    private void addFormField(JPanel panel, GridBagConstraints gbc, int row, String label, JComponent field) {
-        gbc.gridx = 0;
-        gbc.gridy = row;
-        gbc.gridwidth = 1;
-        JLabel lbl = new JLabel(label);
-        lbl.setFont(new Font("Segoe UI", Font.PLAIN, 14));
-        panel.add(lbl, gbc);
-
-        gbc.gridx = 1;
-        panel.add(field, gbc);
     }
 }

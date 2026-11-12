@@ -150,10 +150,10 @@ public class BankManagementSystem extends JFrame {
         gbc.insets = new Insets(10, 10, 10, 10);
         gbc.fill = GridBagConstraints.HORIZONTAL;
 
-        JTextField nameField = createTextField();
-        JTextField emailField = createTextField();
-        JTextField phoneField = createTextField();
-        JTextField initialDepositField = createTextField();
+        JTextField nameField = FormUtils.createTextField();
+        JTextField emailField = FormUtils.createTextField();
+        JTextField phoneField = FormUtils.createTextField();
+        JTextField initialDepositField = FormUtils.createTextField();
         JComboBox<String> accountTypeBox = new JComboBox<>(new String[]{"Savings", "Current", "Fixed Deposit"});
         accountTypeBox.setFont(new Font("Segoe UI", Font.PLAIN, 14));
 
@@ -175,11 +175,11 @@ public class BankManagementSystem extends JFrame {
             }
         }
 
-        addFormField(formPanel, gbc, 0, "Full Name:", nameField);
-        addFormField(formPanel, gbc, 1, "Email:", emailField);
-        addFormField(formPanel, gbc, 2, "Phone:", phoneField);
-        addFormField(formPanel, gbc, 3, "Initial Deposit:", initialDepositField);
-        addFormField(formPanel, gbc, 4, "Account Type:", accountTypeBox);
+        FormUtils.addFormField(formPanel, gbc, 0, "Full Name:", nameField);
+        FormUtils.addFormField(formPanel, gbc, 1, "Email:", emailField);
+        FormUtils.addFormField(formPanel, gbc, 2, "Phone:", phoneField);
+        FormUtils.addFormField(formPanel, gbc, 3, "Initial Deposit:", initialDepositField);
+        FormUtils.addFormField(formPanel, gbc, 4, "Account Type:", accountTypeBox);
 
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 20, 0));
         buttonPanel.setBackground(Color.WHITE);
@@ -277,14 +277,14 @@ public class BankManagementSystem extends JFrame {
         gbc.insets = new Insets(15, 15, 15, 15);
         gbc.fill = GridBagConstraints.HORIZONTAL;
 
-        JTextField accountField = createTextField();
-        JTextField amountField = createTextField();
+        JTextField accountField = FormUtils.createTextField();
+        JTextField amountField = FormUtils.createTextField();
         JLabel balanceLabel = new JLabel("Current Balance: ₹0.00");
         balanceLabel.setFont(new Font("Segoe UI", Font.BOLD, 16));
         balanceLabel.setForeground(primaryColor);
 
-        addFormField(formPanel, gbc, 0, "Account Number:", accountField);
-        addFormField(formPanel, gbc, 1, "Amount:", amountField);
+        FormUtils.addFormField(formPanel, gbc, 0, "Account Number:", accountField);
+        FormUtils.addFormField(formPanel, gbc, 1, "Amount:", amountField);
 
         gbc.gridx = 0;
         gbc.gridy = 2;
@@ -447,13 +447,13 @@ public class BankManagementSystem extends JFrame {
         gbc.insets = new Insets(12, 12, 12, 12);
         gbc.fill = GridBagConstraints.HORIZONTAL;
 
-        JTextField fromAccountField = createTextField();
-        JTextField toAccountField = createTextField();
-        JTextField amountField = createTextField();
+        JTextField fromAccountField = FormUtils.createTextField();
+        JTextField toAccountField = FormUtils.createTextField();
+        JTextField amountField = FormUtils.createTextField();
 
-        addFormField(formPanel, gbc, 0, "From Account:", fromAccountField);
-        addFormField(formPanel, gbc, 1, "To Account:", toAccountField);
-        addFormField(formPanel, gbc, 2, "Amount:", amountField);
+        FormUtils.addFormField(formPanel, gbc, 0, "From Account:", fromAccountField);
+        FormUtils.addFormField(formPanel, gbc, 1, "To Account:", toAccountField);
+        FormUtils.addFormField(formPanel, gbc, 2, "Amount:", amountField);
 
         JButton transferBtn = createStyledButton("Transfer", new Color(155, 89, 182));
         JButton backBtn = createStyledButton("Back", secondaryColor);
@@ -571,7 +571,7 @@ public class BankManagementSystem extends JFrame {
         JPanel searchPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 15, 20));
         searchPanel.setBackground(Color.WHITE);
 
-        JTextField searchField = createTextField();
+        JTextField searchField = FormUtils.createTextField();
         searchField.setPreferredSize(new Dimension(300, 35));
         JButton searchBtn = createStyledButton("Search", primaryColor);
         JButton backBtn = createStyledButton("Back", secondaryColor);
@@ -647,7 +647,7 @@ public class BankManagementSystem extends JFrame {
         JPanel searchPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 15, 20));
         searchPanel.setBackground(Color.WHITE);
 
-        JTextField searchField = createTextField();
+        JTextField searchField = FormUtils.createTextField();
         searchField.setPreferredSize(new Dimension(300, 35));
         JButton searchBtn = createStyledButton("View History", primaryColor);
         JButton backBtn = createStyledButton("Back", secondaryColor);
@@ -738,13 +738,6 @@ public class BankManagementSystem extends JFrame {
         return panel;
     }
 
-    private JTextField createTextField() {
-        JTextField field = new JTextField();
-        field.setFont(new Font("Segoe UI", Font.PLAIN, 14));
-        field.setPreferredSize(new Dimension(200, 35));
-        return field;
-    }
-
     private JButton createStyledButton(String text, Color color) {
         JButton btn = new JButton(text);
         btn.setFont(new Font("Segoe UI", Font.BOLD, 14));
@@ -764,18 +757,6 @@ public class BankManagementSystem extends JFrame {
         });
 
         return btn;
-    }
-
-    private void addFormField(JPanel panel, GridBagConstraints gbc, int row, String label, JComponent field) {
-        gbc.gridx = 0;
-        gbc.gridy = row;
-        gbc.gridwidth = 1;
-        JLabel lbl = new JLabel(label);
-        lbl.setFont(new Font("Segoe UI", Font.PLAIN, 14));
-        panel.add(lbl, gbc);
-
-        gbc.gridx = 1;
-        panel.add(field, gbc);
     }
 
     private static final SecureRandom RANDOM = new SecureRandom();
