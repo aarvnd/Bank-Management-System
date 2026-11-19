@@ -76,6 +76,14 @@ A desktop banking application built with Java Swing and MySQL. Customers can sig
 
 The application creates the `bank_db` database and all tables by itself the first time it starts.
 
+## Running the Tests
+
+The unit tests cover input validation and password hashing and do not need a database:
+
+```bash
+mvn test
+```
+
 ## Default Administrator
 
 | Username | Password |
@@ -101,17 +109,21 @@ Screenshots of the login screen, dashboard and transaction screens will be added
 ```
 Bank-Management-System/
 ├── src/
-│   └── main/
+│   ├── main/
+│   │   └── java/
+│   │       ├── BankManagementSystem.java   # Main window: dashboard and all account screens
+│   │       ├── DatabaseManager.java        # Connection settings and table creation
+│   │       ├── FormUtils.java              # Form helpers shared by the screens
+│   │       ├── InputValidator.java         # Amount, email and phone validation
+│   │       ├── LoginFrame.java             # Login screen
+│   │       ├── PasswordHasher.java         # PBKDF2 password hashing
+│   │       ├── SignUpFrame.java            # Sign up screen
+│   │       ├── SplashScreen.java           # Loading screen shown at startup
+│   │       └── User.java                   # Logged-in user model
+│   └── test/
 │       └── java/
-│           ├── BankManagementSystem.java   # Main window: dashboard and all account screens
-│           ├── DatabaseManager.java        # Connection settings and table creation
-│           ├── FormUtils.java              # Form helpers shared by the screens
-│           ├── InputValidator.java         # Amount, email and phone validation
-│           ├── LoginFrame.java             # Login screen
-│           ├── PasswordHasher.java         # PBKDF2 password hashing
-│           ├── SignUpFrame.java            # Sign up screen
-│           ├── SplashScreen.java           # Loading screen shown at startup
-│           └── User.java                   # Logged-in user model
+│           ├── InputValidatorTest.java
+│           └── PasswordHasherTest.java
 ├── pom.xml                                 # Maven build file
 ├── Bank Project.iml                        # IntelliJ IDEA module file
 ├── LICENSE
