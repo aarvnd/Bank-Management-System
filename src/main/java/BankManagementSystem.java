@@ -36,6 +36,7 @@ public class BankManagementSystem extends JFrame {
         mainPanel.add(createTransferPanel(), "TRANSFER");
         mainPanel.add(createViewAccountPanel(), "VIEW");
         mainPanel.add(createTransactionHistoryPanel(), "HISTORY");
+        mainPanel.add(createChangePasswordPanel(), "PASSWORD");
 
         add(mainPanel);
         cardLayout.show(mainPanel, "DASHBOARD");
@@ -72,7 +73,16 @@ public class BankManagementSystem extends JFrame {
             new LoginFrame().setVisible(true);
         });
 
+        JButton passwordBtn = new JButton("Change Password");
+        passwordBtn.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        passwordBtn.setBackground(secondaryColor);
+        passwordBtn.setForeground(Color.WHITE);
+        passwordBtn.setFocusPainted(false);
+        passwordBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        passwordBtn.addActionListener(e -> cardLayout.show(mainPanel, "PASSWORD"));
+
         userPanel.add(userLabel);
+        userPanel.add(passwordBtn);
         userPanel.add(logoutBtn);
 
         headerPanel.add(titleLabel, BorderLayout.WEST);
@@ -721,6 +731,125 @@ public class BankManagementSystem extends JFrame {
         panel.add(scrollPane, BorderLayout.SOUTH);
 
         return panel;
+    }
+
+    private JPanel createChangePasswordPanel() {
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setBackground(Color.WHITE);
+
+        JPanel headerPanel = createHeaderPanel("Change Password", "🔒");
+
+        JPanel formPanel = new JPanel(new GridBagLayout());
+        formPanel.setBackground(Color.WHITE);
+        formPanel.setBorder(new EmptyBorder(50, 100, 50, 100));
+
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(15, 15, 15, 15);
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+
+        JPasswordField currentField = createPasswordField();
+        JPasswordField newField = createPasswordField();
+        JPasswordField confirmField = createPasswordField();
+
+        FormUtils.addFormField(formPanel, gbc, 0, "Current Password:", currentField);
+        FormUtils.addFormField(formPanel, gbc, 1, "New Password:", newField);
+        FormUtils.addFormField(formPanel, gbc, 2, "Confirm New Password:", confirmField);
+
+        JButton updateBtn = createStyledButton("Update Password", accentColor);
+        updateBtn.setPreferredSize(new Dimension(180, 35));
+        JButton backBtn = createStyledButton("Back", secondaryColor);
+
+        updateBtn.addActionListener(e -> {
+            String currentPassword = new String(currentField.getPassword());
+            String newPassword = new String(newField.getPassword());
+            String confirmPassword = new String(confirmField.getPassword());
+
+            if (currentPassword.isEmpty() || newPassword.isEmpty() || confirmPassword.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Please fill all three fields!");
+                return;
+            }
+
+            if (newPassword.length() < 6) {
+                JOptionPane.showMessageDialog(this, "New password must be at least 6 characters!");
+                return;
+            }
+
+            if (!newPassword.equals(confirmPassword)) {
+                JOptionPane.showMessageDialog(this, "New passwords do not match!");
+                return;
+            }
+
+            if (newPassword.equals(currentPassword)) {
+                JOptionPane.showMessageDialog(this, "New password must be different from the current password!");
+                return;
+            }
+
+            try (Connection conn = DatabaseManager.getConnection()) {
+                String storedHash = null;
+                try (PreparedStatement select = conn.prepareStatement(
+                        "SELECT password FROM users WHERE user_id = ?")) {
+                    select.setInt(1, currentUser.getUserId());
+                    try (ResultSet rs = select.executeQuery()) {
+                        if (rs.next()) {
+                            storedHash = rs.getString("password");
+                        }
+                    }
+                }
+
+                if (!PasswordHasher.verify(currentPassword, storedHash)) {
+                    JOptionPane.showMessageDialog(this, "Current password is incorrect!");
+                    return;
+                }
+
+                try (PreparedStatement update = conn.prepareStatement(
+                        "UPDATE users SET password = ? WHERE user_id = ?")) {
+                    update.setString(1, PasswordHasher.hash(newPassword));
+                    update.setInt(2, currentUser.getUserId());
+                    update.executeUpdate();
+                }
+
+                JOptionPane.showMessageDialog(this,
+                        "Password changed successfully!",
+                        "Success", JOptionPane.INFORMATION_MESSAGE);
+
+                currentField.setText("");
+                newField.setText("");
+                confirmField.setText("");
+
+            } catch (SQLException ex) {
+                JOptionPane.showMessageDialog(this, "Database error: " + ex.getMessage());
+            }
+        });
+
+        backBtn.addActionListener(e -> {
+            currentField.setText("");
+            newField.setText("");
+            confirmField.setText("");
+            cardLayout.show(mainPanel, "DASHBOARD");
+        });
+
+        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 15, 0));
+        buttonPanel.setBackground(Color.WHITE);
+        buttonPanel.add(updateBtn);
+        buttonPanel.add(backBtn);
+
+        gbc.gridx = 0;
+        gbc.gridy = 3;
+        gbc.gridwidth = 2;
+        gbc.insets = new Insets(25, 15, 15, 15);
+        formPanel.add(buttonPanel, gbc);
+
+        panel.add(headerPanel, BorderLayout.NORTH);
+        panel.add(formPanel, BorderLayout.CENTER);
+
+        return panel;
+    }
+
+    private JPasswordField createPasswordField() {
+        JPasswordField field = new JPasswordField();
+        field.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+        field.setPreferredSize(new Dimension(200, 35));
+        return field;
     }
 
     private JPanel createHeaderPanel(String title, String icon) {
