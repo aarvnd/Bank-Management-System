@@ -1,6 +1,9 @@
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
+import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.math.BigDecimal;
@@ -92,7 +95,7 @@ public class BankManagementSystem extends JFrame {
         JPanel centerPanel = new JPanel(new GridBagLayout());
         centerPanel.setBackground(Color.WHITE);
         GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(15, 15, 15, 15);
+        gbc.insets = new Insets(10, 15, 10, 15);
 
         String[] buttons = {"Create Account", "Deposit Money", "Withdraw Money",
                 "Transfer Money", "View Account", "Transaction History"};
@@ -118,10 +121,76 @@ public class BankManagementSystem extends JFrame {
             }
         }
 
+        // Accounts of the logged-in user (every account for an administrator),
+        // so that account numbers do not have to be remembered or written down
+        DefaultTableModel accountsModel = new DefaultTableModel(
+                new String[]{"Account Number", "Account Holder", "Type", "Balance (₹)"}, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+        JTable accountsTable = new JTable(accountsModel);
+        accountsTable.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+        accountsTable.setRowHeight(26);
+        accountsTable.getTableHeader().setFont(new Font("Segoe UI", Font.BOLD, 14));
+        JScrollPane accountsScroll = new JScrollPane(accountsTable);
+        accountsScroll.setPreferredSize(new Dimension(1100, 150));
+
+        JLabel accountsTitle = new JLabel(currentUser.isAdmin() ? "All Accounts" : "My Accounts");
+        accountsTitle.setFont(new Font("Segoe UI", Font.BOLD, 18));
+        accountsTitle.setForeground(secondaryColor);
+
+        JPanel accountsPanel = new JPanel(new BorderLayout(0, 8));
+        accountsPanel.setBackground(Color.WHITE);
+        accountsPanel.setBorder(new EmptyBorder(0, 40, 20, 40));
+        accountsPanel.add(accountsTitle, BorderLayout.NORTH);
+        accountsPanel.add(accountsScroll, BorderLayout.CENTER);
+
+        // Reload every time the dashboard is shown again, so that new accounts
+        // and changed balances appear without logging out
+        panel.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentShown(ComponentEvent e) {
+                loadAccounts(accountsModel);
+            }
+        });
+        loadAccounts(accountsModel);
+
         panel.add(headerPanel, BorderLayout.NORTH);
         panel.add(centerPanel, BorderLayout.CENTER);
+        panel.add(accountsPanel, BorderLayout.SOUTH);
 
         return panel;
+    }
+
+    /** Fills the dashboard table: own accounts for a customer, the latest 200 accounts for an administrator. */
+    private void loadAccounts(DefaultTableModel model) {
+        String sql = currentUser.isAdmin()
+                ? "SELECT account_number, name, account_type, balance FROM accounts"
+                        + " ORDER BY created_date DESC, account_number LIMIT 200"
+                : "SELECT account_number, name, account_type, balance FROM accounts"
+                        + " WHERE user_id = ? ORDER BY created_date, account_number";
+
+        model.setRowCount(0);
+        try (Connection conn = DatabaseManager.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            if (!currentUser.isAdmin()) {
+                pstmt.setInt(1, currentUser.getUserId());
+            }
+            try (ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) {
+                    model.addRow(new Object[]{
+                            rs.getString("account_number"),
+                            rs.getString("name"),
+                            rs.getString("account_type"),
+                            String.format("%.2f", rs.getBigDecimal("balance"))
+                    });
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
     }
 
     private JButton createDashboardButton(String text, String icon, Color color) {
