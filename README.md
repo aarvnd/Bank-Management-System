@@ -13,6 +13,7 @@ A desktop banking application built with Java Swing and MySQL. Customers can sig
 - Change your password from the dashboard
 - View account details by account number
 - Transaction history (latest 50 entries per account)
+- Export the full transaction history of an account to a CSV file
 - Database, tables and the default administrator are created automatically on first start
 
 ## Tech Stack
@@ -114,6 +115,7 @@ Bank-Management-System/
 │   ├── main/
 │   │   └── java/
 │   │       ├── BankManagementSystem.java   # Main window: dashboard and all account screens
+│   │       ├── CsvExporter.java            # CSV writing for the transaction export
 │   │       ├── DatabaseManager.java        # Connection settings and table creation
 │   │       ├── FormUtils.java              # Form helpers shared by the screens
 │   │       ├── InputValidator.java         # Amount, email and phone validation

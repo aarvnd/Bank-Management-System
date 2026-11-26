@@ -6,9 +6,13 @@ import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.io.File;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.sql.*;
+import java.util.ArrayList;
+import java.util.List;
 
 // Main Application Frame
 public class BankManagementSystem extends JFrame {
@@ -729,11 +733,13 @@ public class BankManagementSystem extends JFrame {
         JTextField searchField = FormUtils.createTextField();
         searchField.setPreferredSize(new Dimension(300, 35));
         JButton searchBtn = createStyledButton("View History", primaryColor);
+        JButton exportBtn = createStyledButton("Export CSV", accentColor);
         JButton backBtn = createStyledButton("Back", secondaryColor);
 
         searchPanel.add(new JLabel("Account Number:"));
         searchPanel.add(searchField);
         searchPanel.add(searchBtn);
+        searchPanel.add(exportBtn);
         searchPanel.add(backBtn);
 
         JTextArea historyArea = new JTextArea();
@@ -793,6 +799,37 @@ public class BankManagementSystem extends JFrame {
             }
         });
 
+        exportBtn.addActionListener(e -> {
+            String accountNumber = searchField.getText().trim();
+            if (accountNumber.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Please enter account number!");
+                return;
+            }
+
+            JFileChooser chooser = new JFileChooser();
+            chooser.setDialogTitle("Export Transaction History");
+            chooser.setSelectedFile(new File(accountNumber + "_transactions.csv"));
+            if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
+                return;
+            }
+
+            File file = chooser.getSelectedFile();
+            try {
+                int count = exportTransactions(accountNumber, file);
+                if (count < 0) {
+                    JOptionPane.showMessageDialog(this, "Account not found or it is not your account!");
+                } else {
+                    JOptionPane.showMessageDialog(this,
+                            "Exported " + count + " transactions to\n" + file.getAbsolutePath(),
+                            "Success", JOptionPane.INFORMATION_MESSAGE);
+                }
+            } catch (SQLException ex) {
+                JOptionPane.showMessageDialog(this, "Database error: " + ex.getMessage());
+            } catch (IOException ex) {
+                JOptionPane.showMessageDialog(this, "Could not write the file: " + ex.getMessage());
+            }
+        });
+
         backBtn.addActionListener(e -> cardLayout.show(mainPanel, "DASHBOARD"));
 
         panel.add(headerPanel, BorderLayout.NORTH);
@@ -800,6 +837,51 @@ public class BankManagementSystem extends JFrame {
         panel.add(scrollPane, BorderLayout.SOUTH);
 
         return panel;
+    }
+
+    /**
+     * Writes the complete transaction history of an account, oldest first, to a CSV file.
+     *
+     * @return the number of transactions written, or -1 when the account does
+     *         not exist or the current user may not access it
+     */
+    int exportTransactions(String accountNumber, File file) throws SQLException, IOException {
+        List<String[]> rows = new ArrayList<>();
+
+        try (Connection conn = DatabaseManager.getConnection()) {
+            try (PreparedStatement exists = conn.prepareStatement(
+                    "SELECT 1 FROM accounts WHERE account_number = ?")) {
+                exists.setString(1, accountNumber);
+                try (ResultSet rs = exists.executeQuery()) {
+                    if (!rs.next()) {
+                        return -1;
+                    }
+                }
+            }
+            if (!canAccess(conn, accountNumber)) {
+                return -1;
+            }
+
+            try (PreparedStatement pstmt = conn.prepareStatement(
+                    "SELECT * FROM transactions WHERE account_number = ? ORDER BY transaction_date, transaction_id")) {
+                pstmt.setString(1, accountNumber);
+                try (ResultSet rs = pstmt.executeQuery()) {
+                    while (rs.next()) {
+                        rows.add(new String[]{
+                                String.valueOf(rs.getInt("transaction_id")),
+                                rs.getString("transaction_type"),
+                                rs.getBigDecimal("amount").toPlainString(),
+                                rs.getBigDecimal("balance_after").toPlainString(),
+                                String.valueOf(rs.getTimestamp("transaction_date"))
+                        });
+                    }
+                }
+            }
+        }
+
+        CsvExporter.write(file.toPath(),
+                new String[]{"Transaction ID", "Type", "Amount", "Balance After", "Date"}, rows);
+        return rows.size();
     }
 
     private JPanel createChangePasswordPanel() {
