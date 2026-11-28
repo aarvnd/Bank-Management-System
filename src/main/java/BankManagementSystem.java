@@ -145,10 +145,31 @@ public class BankManagementSystem extends JFrame {
         accountsTitle.setFont(new Font("Segoe UI", Font.BOLD, 18));
         accountsTitle.setForeground(secondaryColor);
 
+        JPanel accountsHeader = new JPanel(new BorderLayout());
+        accountsHeader.setBackground(Color.WHITE);
+        accountsHeader.add(accountsTitle, BorderLayout.WEST);
+
+        // Administrators can narrow the list down by the account holder's name
+        JTextField holderSearchField = FormUtils.createTextField();
+        holderSearchField.setPreferredSize(new Dimension(220, 30));
+        if (currentUser.isAdmin()) {
+            JButton holderSearchBtn = createStyledButton("Search", primaryColor);
+            holderSearchBtn.setPreferredSize(new Dimension(100, 30));
+            holderSearchBtn.addActionListener(e -> loadAccounts(accountsModel, holderSearchField.getText()));
+            holderSearchField.addActionListener(e -> holderSearchBtn.doClick());
+
+            JPanel holderSearchPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+            holderSearchPanel.setBackground(Color.WHITE);
+            holderSearchPanel.add(new JLabel("Account holder:"));
+            holderSearchPanel.add(holderSearchField);
+            holderSearchPanel.add(holderSearchBtn);
+            accountsHeader.add(holderSearchPanel, BorderLayout.EAST);
+        }
+
         JPanel accountsPanel = new JPanel(new BorderLayout(0, 8));
         accountsPanel.setBackground(Color.WHITE);
         accountsPanel.setBorder(new EmptyBorder(0, 40, 20, 40));
-        accountsPanel.add(accountsTitle, BorderLayout.NORTH);
+        accountsPanel.add(accountsHeader, BorderLayout.NORTH);
         accountsPanel.add(accountsScroll, BorderLayout.CENTER);
 
         // Reload every time the dashboard is shown again, so that new accounts
@@ -156,10 +177,10 @@ public class BankManagementSystem extends JFrame {
         panel.addComponentListener(new ComponentAdapter() {
             @Override
             public void componentShown(ComponentEvent e) {
-                loadAccounts(accountsModel);
+                loadAccounts(accountsModel, holderSearchField.getText());
             }
         });
-        loadAccounts(accountsModel);
+        loadAccounts(accountsModel, "");
 
         panel.add(headerPanel, BorderLayout.NORTH);
         panel.add(centerPanel, BorderLayout.CENTER);
@@ -168,19 +189,31 @@ public class BankManagementSystem extends JFrame {
         return panel;
     }
 
-    /** Fills the dashboard table: own accounts for a customer, the latest 200 accounts for an administrator. */
-    private void loadAccounts(DefaultTableModel model) {
-        String sql = currentUser.isAdmin()
-                ? "SELECT account_number, name, account_type, balance FROM accounts"
-                        + " ORDER BY created_date DESC, account_number LIMIT 200"
-                : "SELECT account_number, name, account_type, balance FROM accounts"
-                        + " WHERE user_id = ? ORDER BY created_date, account_number";
+    /**
+     * Fills the dashboard table: own accounts for a customer, the latest 200
+     * accounts for an administrator. An administrator can pass part of an
+     * account holder's name to see only the matching accounts.
+     */
+    private void loadAccounts(DefaultTableModel model, String holderName) {
+        boolean admin = currentUser.isAdmin();
+        String filter = (admin && holderName != null) ? holderName.trim() : "";
+
+        String sql = "SELECT account_number, name, account_type, balance FROM accounts";
+        if (!admin) {
+            sql += " WHERE user_id = ? ORDER BY created_date, account_number";
+        } else if (!filter.isEmpty()) {
+            sql += " WHERE name LIKE ? ORDER BY name, account_number LIMIT 200";
+        } else {
+            sql += " ORDER BY created_date DESC, account_number LIMIT 200";
+        }
 
         model.setRowCount(0);
         try (Connection conn = DatabaseManager.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            if (!currentUser.isAdmin()) {
+            if (!admin) {
                 pstmt.setInt(1, currentUser.getUserId());
+            } else if (!filter.isEmpty()) {
+                pstmt.setString(1, "%" + escapeLike(filter) + "%");
             }
             try (ResultSet rs = pstmt.executeQuery()) {
                 while (rs.next()) {
@@ -195,6 +228,11 @@ public class BankManagementSystem extends JFrame {
         } catch (SQLException e) {
             e.printStackTrace();
         }
+    }
+
+    /** Makes %, _ and the backslash in a search text match themselves instead of acting as LIKE wildcards. */
+    static String escapeLike(String text) {
+        return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     private JButton createDashboardButton(String text, String icon, Color color) {

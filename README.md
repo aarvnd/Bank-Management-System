@@ -10,6 +10,7 @@ A desktop banking application built with Java Swing and MySQL. Customers can sig
 - Deposit and withdraw money with a live balance check
 - Transfer money between two accounts
 - Dashboard table of your own accounts with current balances (all accounts for an administrator)
+- Administrators can search accounts by the account holder's name
 - Change your password from the dashboard
 - View account details by account number
 - Transaction history (latest 50 entries per account)
