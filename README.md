@@ -8,7 +8,7 @@ A desktop banking application built with Java Swing and MySQL. Customers can sig
 - Separate customer and administrator roles
 - Open Savings, Current and Fixed Deposit accounts with an initial deposit
 - Deposit and withdraw money with a live balance check
-- Transfer money between two accounts
+- Transfer money between two accounts, with the recipient's name shown for confirmation first
 - Dashboard table of your own accounts with current balances (all accounts for an administrator)
 - Administrators can search accounts by the account holder's name
 - Change your password from the dashboard

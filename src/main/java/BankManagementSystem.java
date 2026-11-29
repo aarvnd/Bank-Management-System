@@ -595,6 +595,38 @@ public class BankManagementSystem extends JFrame {
                     return;
                 }
 
+                // Show who is going to receive the money and ask before anything
+                // is moved, so that a mistyped account number can still be caught.
+                // The checks below run again inside the database transaction.
+                String recipientName;
+                try (Connection conn = DatabaseManager.getConnection()) {
+                    if (!canAccess(conn, fromAccount)) {
+                        JOptionPane.showMessageDialog(this, "You can only transfer money out of your own accounts!");
+                        return;
+                    }
+                    if (findHolderName(conn, fromAccount) == null) {
+                        JOptionPane.showMessageDialog(this, "From account not found!");
+                        return;
+                    }
+                    recipientName = findHolderName(conn, toAccount);
+                } catch (SQLException ex) {
+                    JOptionPane.showMessageDialog(this, "Transfer failed: " + ex.getMessage());
+                    return;
+                }
+
+                if (recipientName == null) {
+                    JOptionPane.showMessageDialog(this, "To account not found!");
+                    return;
+                }
+
+                int answer = JOptionPane.showConfirmDialog(this,
+                        "Transfer ₹" + String.format("%.2f", amount) + " to " + recipientName
+                                + " (" + toAccount + ")?",
+                        "Confirm Transfer", JOptionPane.YES_NO_OPTION);
+                if (answer != JOptionPane.YES_OPTION) {
+                    return;
+                }
+
                 try (Connection conn = DatabaseManager.getConnection()) {
                     conn.setAutoCommit(false);
 
@@ -1138,6 +1170,17 @@ public class BankManagementSystem extends JFrame {
             stmt.setString(1, accountNumber);
             try (ResultSet rs = stmt.executeQuery()) {
                 return !rs.next() || rs.getInt("user_id") == currentUser.getUserId();
+            }
+        }
+    }
+
+    /** Returns the account holder's name, or null when the account does not exist. */
+    private String findHolderName(Connection conn, String accountNumber) throws SQLException {
+        try (PreparedStatement stmt = conn.prepareStatement(
+                "SELECT name FROM accounts WHERE account_number = ?")) {
+            stmt.setString(1, accountNumber);
+            try (ResultSet rs = stmt.executeQuery()) {
+                return rs.next() ? rs.getString("name") : null;
             }
         }
     }
