@@ -1247,9 +1247,18 @@ public class BankManagementSystem extends JFrame {
                         new LoginFrame().setVisible(true);
                     });
 
-                } catch (Exception e) {
+                } catch (Throwable t) {
+                    // An unexpected failure here used to close the splash screen
+                    // and exit without a word, and an Error (for example a missing
+                    // class) left the splash screen open forever. Tell the user instead.
+                    t.printStackTrace();
+                    String reason = t.getClass().getSimpleName()
+                            + (t.getMessage() != null ? ": " + t.getMessage() : "");
                     SwingUtilities.invokeLater(() -> {
                         splash.close();
+                        JOptionPane.showMessageDialog(null,
+                                "The application could not start.\n\n" + reason,
+                                "Startup Error", JOptionPane.ERROR_MESSAGE);
                         System.exit(1);
                     });
                 }
