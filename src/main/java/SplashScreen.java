@@ -9,8 +9,8 @@ class SplashScreen extends JWindow {
 
     public SplashScreen() {
         JPanel content = new JPanel(new BorderLayout());
-        content.setBackground(new Color(41, 128, 185));
-        content.setBorder(BorderFactory.createLineBorder(new Color(52, 73, 94), 3));
+        content.setBackground(Theme.PRIMARY);
+        content.setBorder(BorderFactory.createLineBorder(Theme.SECONDARY, 3));
 
         // Title
         JLabel titleLabel = new JLabel("🏦 Bank Management System");
@@ -31,7 +31,7 @@ class SplashScreen extends JWindow {
         progressBar.setPreferredSize(new Dimension(400, 25));
 
         JPanel centerPanel = new JPanel(new GridBagLayout());
-        centerPanel.setBackground(new Color(41, 128, 185));
+        centerPanel.setBackground(Theme.PRIMARY);
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.gridx = 0;
         gbc.gridy = 0;

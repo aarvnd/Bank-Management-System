@@ -5,9 +5,6 @@ import java.sql.*;
 
 // Sign Up Frame
 class SignUpFrame extends JFrame {
-    private Color primaryColor = new Color(41, 128, 185);
-    private Color accentColor = new Color(46, 204, 113);
-    private Color secondaryColor = new Color(52, 73, 94);
 
     public SignUpFrame() {
         setTitle("Bank Management System - Sign Up");
@@ -21,7 +18,7 @@ class SignUpFrame extends JFrame {
 
         // Header
         JPanel headerPanel = new JPanel();
-        headerPanel.setBackground(accentColor);
+        headerPanel.setBackground(Theme.ACCENT);
         headerPanel.setPreferredSize(new Dimension(550, 100));
         JLabel titleLabel = new JLabel("Create New Account");
         titleLabel.setFont(new Font("Segoe UI", Font.BOLD, 32));
@@ -58,21 +55,9 @@ class SignUpFrame extends JFrame {
         FormUtils.addFormField(formPanel, gbc, 5, "Phone:", phoneField);
 
         // Buttons
-        JButton signUpBtn = new JButton("Create Account");
-        signUpBtn.setFont(new Font("Segoe UI", Font.BOLD, 16));
-        signUpBtn.setBackground(accentColor);
-        signUpBtn.setForeground(Color.WHITE);
-        signUpBtn.setFocusPainted(false);
-        signUpBtn.setPreferredSize(new Dimension(180, 40));
-        signUpBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        JButton signUpBtn = Theme.createButton("Create Account", Theme.ACCENT, 16, 180, 40);
 
-        JButton backBtn = new JButton("Back to Login");
-        backBtn.setFont(new Font("Segoe UI", Font.BOLD, 16));
-        backBtn.setBackground(secondaryColor);
-        backBtn.setForeground(Color.WHITE);
-        backBtn.setFocusPainted(false);
-        backBtn.setPreferredSize(new Dimension(180, 40));
-        backBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        JButton backBtn = Theme.createButton("Back to Login", Theme.SECONDARY, 16, 180, 40);
 
         gbc.gridx = 0;
         gbc.gridy = 6;

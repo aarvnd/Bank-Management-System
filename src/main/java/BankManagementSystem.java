@@ -18,10 +18,6 @@ import java.util.List;
 public class BankManagementSystem extends JFrame {
     private JPanel mainPanel;
     private CardLayout cardLayout;
-    private Color primaryColor = new Color(41, 128, 185);
-    private Color secondaryColor = new Color(52, 73, 94);
-    private Color accentColor = new Color(46, 204, 113);
-    private Color dangerColor = new Color(231, 76, 60);
     private User currentUser;
 
     public BankManagementSystem(User user) {
@@ -55,7 +51,7 @@ public class BankManagementSystem extends JFrame {
 
         // Header
         JPanel headerPanel = new JPanel(new BorderLayout());
-        headerPanel.setBackground(primaryColor);
+        headerPanel.setBackground(Theme.PRIMARY);
         headerPanel.setPreferredSize(new Dimension(1200, 80));
 
         JLabel titleLabel = new JLabel("🏦 Bank Management System");
@@ -64,14 +60,14 @@ public class BankManagementSystem extends JFrame {
         titleLabel.setBorder(new EmptyBorder(0, 20, 0, 0));
 
         JPanel userPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        userPanel.setBackground(primaryColor);
+        userPanel.setBackground(Theme.PRIMARY);
         JLabel userLabel = new JLabel("Welcome, " + currentUser.getFullName() + " ");
         userLabel.setFont(new Font("Segoe UI", Font.PLAIN, 14));
         userLabel.setForeground(Color.WHITE);
 
         JButton logoutBtn = new JButton("Logout");
         logoutBtn.setFont(new Font("Segoe UI", Font.BOLD, 12));
-        logoutBtn.setBackground(dangerColor);
+        logoutBtn.setBackground(Theme.DANGER);
         logoutBtn.setForeground(Color.WHITE);
         logoutBtn.setFocusPainted(false);
         logoutBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
@@ -82,7 +78,7 @@ public class BankManagementSystem extends JFrame {
 
         JButton passwordBtn = new JButton("Change Password");
         passwordBtn.setFont(new Font("Segoe UI", Font.BOLD, 12));
-        passwordBtn.setBackground(secondaryColor);
+        passwordBtn.setBackground(Theme.SECONDARY);
         passwordBtn.setForeground(Color.WHITE);
         passwordBtn.setFocusPainted(false);
         passwordBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
@@ -105,8 +101,8 @@ public class BankManagementSystem extends JFrame {
                 "Transfer Money", "View Account", "Transaction History"};
         String[] icons = {"➕", "💰", "💸", "🔄", "👁", "📊"};
         String[] cards = {"CREATE", "DEPOSIT", "WITHDRAW", "TRANSFER", "VIEW", "HISTORY"};
-        Color[] colors = {accentColor, primaryColor, dangerColor,
-                new Color(155, 89, 182), new Color(230, 126, 34), secondaryColor};
+        Color[] colors = {Theme.ACCENT, Theme.PRIMARY, Theme.DANGER,
+                Theme.PURPLE, Theme.ORANGE, Theme.SECONDARY};
 
         int row = 0, col = 0;
         for (int i = 0; i < buttons.length; i++) {
@@ -143,7 +139,7 @@ public class BankManagementSystem extends JFrame {
 
         JLabel accountsTitle = new JLabel(currentUser.isAdmin() ? "All Accounts" : "My Accounts");
         accountsTitle.setFont(new Font("Segoe UI", Font.BOLD, 18));
-        accountsTitle.setForeground(secondaryColor);
+        accountsTitle.setForeground(Theme.SECONDARY);
 
         JPanel accountsHeader = new JPanel(new BorderLayout());
         accountsHeader.setBackground(Color.WHITE);
@@ -153,7 +149,7 @@ public class BankManagementSystem extends JFrame {
         JTextField holderSearchField = FormUtils.createTextField();
         holderSearchField.setPreferredSize(new Dimension(220, 30));
         if (currentUser.isAdmin()) {
-            JButton holderSearchBtn = createStyledButton("Search", primaryColor);
+            JButton holderSearchBtn = createStyledButton("Search", Theme.PRIMARY);
             holderSearchBtn.setPreferredSize(new Dimension(100, 30));
             holderSearchBtn.addActionListener(e -> loadAccounts(accountsModel, holderSearchField.getText()));
             holderSearchField.addActionListener(e -> holderSearchBtn.doClick());
@@ -305,8 +301,8 @@ public class BankManagementSystem extends JFrame {
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 20, 0));
         buttonPanel.setBackground(Color.WHITE);
 
-        JButton createBtn = createStyledButton("Create Account", accentColor);
-        JButton backBtn = createStyledButton("Back to Dashboard", secondaryColor);
+        JButton createBtn = createStyledButton("Create Account", Theme.ACCENT);
+        JButton backBtn = createStyledButton("Back to Dashboard", Theme.SECONDARY);
 
         createBtn.addActionListener(e -> {
             try {
@@ -377,11 +373,11 @@ public class BankManagementSystem extends JFrame {
     }
 
     private JPanel createDepositPanel() {
-        return createTransactionPanel("Deposit Money", "💰", "DEPOSIT", accentColor);
+        return createTransactionPanel("Deposit Money", "💰", "DEPOSIT", Theme.ACCENT);
     }
 
     private JPanel createWithdrawPanel() {
-        return createTransactionPanel("Withdraw Money", "💸", "WITHDRAW", dangerColor);
+        return createTransactionPanel("Withdraw Money", "💸", "WITHDRAW", Theme.DANGER);
     }
 
     private JPanel createTransactionPanel(String title, String icon, String type, Color buttonColor) {
@@ -402,7 +398,7 @@ public class BankManagementSystem extends JFrame {
         JTextField amountField = FormUtils.createTextField();
         JLabel balanceLabel = new JLabel("Current Balance: ₹0.00");
         balanceLabel.setFont(new Font("Segoe UI", Font.BOLD, 16));
-        balanceLabel.setForeground(primaryColor);
+        balanceLabel.setForeground(Theme.PRIMARY);
 
         FormUtils.addFormField(formPanel, gbc, 0, "Account Number:", accountField);
         FormUtils.addFormField(formPanel, gbc, 1, "Amount:", amountField);
@@ -412,9 +408,9 @@ public class BankManagementSystem extends JFrame {
         gbc.gridwidth = 2;
         formPanel.add(balanceLabel, gbc);
 
-        JButton checkBtn = createStyledButton("Check Balance", primaryColor);
+        JButton checkBtn = createStyledButton("Check Balance", Theme.PRIMARY);
         JButton transactBtn = createStyledButton(type.equals("DEPOSIT") ? "Deposit" : "Withdraw", buttonColor);
-        JButton backBtn = createStyledButton("Back", secondaryColor);
+        JButton backBtn = createStyledButton("Back", Theme.SECONDARY);
 
         checkBtn.addActionListener(e -> {
             String accountNumber = accountField.getText().trim();
@@ -576,8 +572,8 @@ public class BankManagementSystem extends JFrame {
         FormUtils.addFormField(formPanel, gbc, 1, "To Account:", toAccountField);
         FormUtils.addFormField(formPanel, gbc, 2, "Amount:", amountField);
 
-        JButton transferBtn = createStyledButton("Transfer", new Color(155, 89, 182));
-        JButton backBtn = createStyledButton("Back", secondaryColor);
+        JButton transferBtn = createStyledButton("Transfer", Theme.PURPLE);
+        JButton backBtn = createStyledButton("Back", Theme.SECONDARY);
 
         transferBtn.addActionListener(e -> {
             try {
@@ -726,8 +722,8 @@ public class BankManagementSystem extends JFrame {
 
         JTextField searchField = FormUtils.createTextField();
         searchField.setPreferredSize(new Dimension(300, 35));
-        JButton searchBtn = createStyledButton("Search", primaryColor);
-        JButton backBtn = createStyledButton("Back", secondaryColor);
+        JButton searchBtn = createStyledButton("Search", Theme.PRIMARY);
+        JButton backBtn = createStyledButton("Back", Theme.SECONDARY);
 
         searchPanel.add(new JLabel("Account Number:"));
         searchPanel.add(searchField);
@@ -802,9 +798,9 @@ public class BankManagementSystem extends JFrame {
 
         JTextField searchField = FormUtils.createTextField();
         searchField.setPreferredSize(new Dimension(300, 35));
-        JButton searchBtn = createStyledButton("View History", primaryColor);
-        JButton exportBtn = createStyledButton("Export CSV", accentColor);
-        JButton backBtn = createStyledButton("Back", secondaryColor);
+        JButton searchBtn = createStyledButton("View History", Theme.PRIMARY);
+        JButton exportBtn = createStyledButton("Export CSV", Theme.ACCENT);
+        JButton backBtn = createStyledButton("Back", Theme.SECONDARY);
 
         searchPanel.add(new JLabel("Account Number:"));
         searchPanel.add(searchField);
@@ -976,9 +972,9 @@ public class BankManagementSystem extends JFrame {
         FormUtils.addFormField(formPanel, gbc, 1, "New Password:", newField);
         FormUtils.addFormField(formPanel, gbc, 2, "Confirm New Password:", confirmField);
 
-        JButton updateBtn = createStyledButton("Update Password", accentColor);
+        JButton updateBtn = createStyledButton("Update Password", Theme.ACCENT);
         updateBtn.setPreferredSize(new Dimension(180, 35));
-        JButton backBtn = createStyledButton("Back", secondaryColor);
+        JButton backBtn = createStyledButton("Back", Theme.SECONDARY);
 
         updateBtn.addActionListener(e -> {
             String currentPassword = new String(currentField.getPassword());
@@ -1075,7 +1071,7 @@ public class BankManagementSystem extends JFrame {
 
     private JPanel createHeaderPanel(String title, String icon) {
         JPanel panel = new JPanel(new BorderLayout());
-        panel.setBackground(primaryColor);
+        panel.setBackground(Theme.PRIMARY);
         panel.setPreferredSize(new Dimension(1200, 70));
         panel.setBorder(new EmptyBorder(10, 20, 10, 20));
 
@@ -1089,13 +1085,7 @@ public class BankManagementSystem extends JFrame {
     }
 
     private JButton createStyledButton(String text, Color color) {
-        JButton btn = new JButton(text);
-        btn.setFont(new Font("Segoe UI", Font.BOLD, 14));
-        btn.setBackground(color);
-        btn.setForeground(Color.WHITE);
-        btn.setFocusPainted(false);
-        btn.setPreferredSize(new Dimension(150, 35));
-        btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        JButton btn = Theme.createButton(text, color, 14, 150, 35);
 
         btn.addMouseListener(new MouseAdapter() {
             public void mouseEntered(MouseEvent e) {

@@ -124,6 +124,7 @@ Bank-Management-System/
 │   │       ├── PasswordHasher.java         # PBKDF2 password hashing
 │   │       ├── SignUpFrame.java            # Sign up screen
 │   │       ├── SplashScreen.java           # Loading screen shown at startup
+│   │       ├── Theme.java                  # Colors and button styling shared by every screen
 │   │       └── User.java                   # Logged-in user model
 │   └── test/
 │       └── java/

@@ -5,9 +5,6 @@ import java.sql.*;
 
 // Login Frame
 class LoginFrame extends JFrame {
-    private Color primaryColor = new Color(41, 128, 185);
-    private Color accentColor = new Color(46, 204, 113);
-    private Color secondaryColor = new Color(52, 73, 94);
 
     public LoginFrame() {
         setTitle("Bank Management System - Login");
@@ -21,7 +18,7 @@ class LoginFrame extends JFrame {
 
         // Header
         JPanel headerPanel = new JPanel();
-        headerPanel.setBackground(primaryColor);
+        headerPanel.setBackground(Theme.PRIMARY);
         headerPanel.setPreferredSize(new Dimension(500, 120));
         JLabel titleLabel = new JLabel("🏦 Bank System");
         titleLabel.setFont(new Font("Segoe UI", Font.BOLD, 36));
@@ -39,7 +36,7 @@ class LoginFrame extends JFrame {
 
         JLabel loginTitle = new JLabel("Login to Your Account");
         loginTitle.setFont(new Font("Segoe UI", Font.BOLD, 22));
-        loginTitle.setForeground(secondaryColor);
+        loginTitle.setForeground(Theme.SECONDARY);
         gbc.gridx = 0;
         gbc.gridy = 0;
         gbc.gridwidth = 2;
@@ -70,21 +67,9 @@ class LoginFrame extends JFrame {
         formPanel.add(passwordField, gbc);
 
         // Buttons
-        JButton loginBtn = new JButton("Login");
-        loginBtn.setFont(new Font("Segoe UI", Font.BOLD, 16));
-        loginBtn.setBackground(primaryColor);
-        loginBtn.setForeground(Color.WHITE);
-        loginBtn.setFocusPainted(false);
-        loginBtn.setPreferredSize(new Dimension(150, 40));
-        loginBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        JButton loginBtn = Theme.createButton("Login", Theme.PRIMARY, 16, 150, 40);
 
-        JButton signupBtn = new JButton("Sign Up");
-        signupBtn.setFont(new Font("Segoe UI", Font.BOLD, 16));
-        signupBtn.setBackground(accentColor);
-        signupBtn.setForeground(Color.WHITE);
-        signupBtn.setFocusPainted(false);
-        signupBtn.setPreferredSize(new Dimension(150, 40));
-        signupBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        JButton signupBtn = Theme.createButton("Sign Up", Theme.ACCENT, 16, 150, 40);
 
         gbc.gridx = 0;
         gbc.gridy = 3;
