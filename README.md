@@ -104,6 +104,8 @@ Change this password before using the application with real data.
 | `accounts` | Bank accounts owned by a user | `account_number`, `user_id`, `name`, `balance`, `account_type` |
 | `transactions` | Every deposit, withdrawal and transfer | `transaction_id`, `account_number`, `transaction_type`, `amount`, `balance_after` |
 
+The full table definitions are in [`docs/schema.sql`](docs/schema.sql). The application creates the tables itself, so running that file by hand is optional.
+
 ## Screenshots
 
 Screenshots of the login screen, dashboard and transaction screens will be added in `docs/screenshots/`.
@@ -130,6 +132,8 @@ Bank-Management-System/
 │       └── java/
 │           ├── InputValidatorTest.java
 │           └── PasswordHasherTest.java
+├── docs/
+│   └── schema.sql                          # Database schema for reference
 ├── pom.xml                                 # Maven build file
 ├── Bank Project.iml                        # IntelliJ IDEA module file
 ├── LICENSE
