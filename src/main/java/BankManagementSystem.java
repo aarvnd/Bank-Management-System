@@ -1103,7 +1103,7 @@ public class BankManagementSystem extends JFrame {
     private static final int MAX_ACCOUNT_NUMBER_ATTEMPTS = 5;
 
     /** "ACC" followed by 12 random digits. */
-    private static String generateAccountNumber() {
+    static String generateAccountNumber() {
         return String.format("ACC%012d", RANDOM.nextLong(1_000_000_000_000L));
     }
 

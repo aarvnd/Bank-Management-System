@@ -82,7 +82,7 @@ The application creates the `bank_db` database and all tables by itself the firs
 
 ## Running the Tests
 
-The unit tests cover input validation and password hashing and do not need a database:
+The unit tests cover input validation, password hashing, CSV export and account number generation, and do not need a database:
 
 ```bash
 mvn test
@@ -130,6 +130,8 @@ Bank-Management-System/
 │   │       └── User.java                   # Logged-in user model
 │   └── test/
 │       └── java/
+│           ├── AccountNumberTest.java
+│           ├── CsvExporterTest.java
 │           ├── InputValidatorTest.java
 │           └── PasswordHasherTest.java
 ├── docs/
